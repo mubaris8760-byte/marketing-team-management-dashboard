@@ -1,6 +1,7 @@
 // App shell: auth, layout, router, notifications
 import { api, esc, icon, avatar, qs, qsa, toast, fail, timeAgo, formModal, modal, pickFile, readFile } from './ui.js';
 import { store } from './store.js';
+import { startMotion, ringBell } from './motion.js';
 
 const VIEWS = {
   dashboard: () => import('./views/dashboard.js'),
@@ -17,13 +18,14 @@ const VIEWS = {
   reports: () => import('./views/reports.js'),
   communication: () => import('./views/communication.js'),
   settings: () => import('./views/settings.js'),
+  import: () => import('./views/import.js'),
 };
 const NAV = [
   ['Main', [['dashboard', 'Dashboard', 'dashboard'], ['employees', 'Employee Management', 'users'], ['tasks', 'Task Management', 'checkSquare'], ['projects', 'Projects', 'folder'], ['activities', 'Marketing Activities', 'megaphone'], ['calendar', 'Content Calendar', 'calendar']]],
   ['People', [['attendance', 'Attendance', 'clock'], ['performance', 'Performance', 'trending'], ['payroll', 'Salary & Payroll', 'wallet', 'salary'], ['promotions', 'Promotion & Grades', 'award']]],
-  ['Insights', [['reports', 'Reports & Analytics', 'chart'], ['communication', 'Team Communication', 'message'], ['settings', 'Settings', 'settings']]],
+  ['Insights', [['reports', 'Reports & Analytics', 'chart'], ['communication', 'Team Communication', 'message'], ['import', 'Excel & Sheets', 'sheet'], ['settings', 'Settings', 'settings']]],
 ];
-const TITLES = { dashboard: 'Department Overview', employees: 'Employee Management', profile: 'Employee Profile', tasks: 'Task Management', projects: 'Projects', activities: 'Marketing Activities', calendar: 'Content Calendar', attendance: 'Attendance', performance: 'Performance', payroll: 'Salary & Payroll', promotions: 'Promotion & Grades', reports: 'Reports & Analytics', communication: 'Team Communication', settings: 'Settings' };
+const TITLES = { dashboard: 'Department Overview', employees: 'Employee Management', profile: 'Employee Profile', tasks: 'Task Management', projects: 'Projects', activities: 'Marketing Activities', calendar: 'Content Calendar', attendance: 'Attendance', performance: 'Performance', payroll: 'Salary & Payroll', promotions: 'Promotion & Grades', reports: 'Reports & Analytics', communication: 'Team Communication', settings: 'Settings', import: 'Excel & Google Sheets' };
 
 const root = document.getElementById('app');
 
@@ -33,6 +35,13 @@ function renderLogin() {
   root.innerHTML = `<div class="login">
     <div class="login-art"><div class="brand" style="color:#fff">${brandLogo()}<div>MarketHub<small style="color:#9AA0BF">Marketing Department</small></div></div>
       <div><h1>Run the whole marketing department from one place.</h1><p>Projects, tasks, content approvals, attendance, performance and career growth – with role-based privacy for confidential HR data.</p></div>
+      <div class="float-chips" aria-hidden="true">
+        <div class="chip c1">${icon('checkSquare')} Reel approved <b>✓</b></div>
+        <div class="chip c2">${icon('trending')} Productivity <b>+18%</b></div>
+        <div class="chip c3">${icon('calendar')} 12 posts scheduled</div>
+        <div class="chip c4">${icon('clock')} Attendance <b>96%</b></div>
+        <div class="orbit"><span></span><span></span><span></span></div>
+      </div>
       <div class="small" style="color:#8C92B4">Secure sign-in · Role-based access · Audit history</div></div>
     <div class="login-form"><form id="loginForm" autocomplete="on">
       <div class="brand" style="padding:0 0 20px">${brandLogo()}<div>MarketHub<small>Marketing Department</small></div></div>
@@ -96,7 +105,7 @@ async function toggleNotifications() {
   qs('#readAll', box).onclick = async () => { await api('/notifications/read', { method: 'POST', body: {} }); setUnread(0); box.innerHTML = ''; };
   qsa('.notif', box).forEach(n => n.onclick = async () => { await api('/notifications/read', { method: 'POST', body: { id: Number(n.dataset.id) } }); if (n.classList.contains('unread')) setUnread(store.unread - 1); box.innerHTML = ''; if (n.dataset.link) location.hash = n.dataset.link.slice(1); });
 }
-function setUnread(n) { store.unread = Math.max(0, n); const d = qs('#bellDot'); if (d) { d.textContent = store.unread; d.classList.toggle('hidden', !store.unread); } }
+function setUnread(n) { if (n > store.unread) ringBell(); store.unread = Math.max(0, n); const d = qs('#bellDot'); if (d) { d.textContent = store.unread; d.classList.toggle('hidden', !store.unread); } }
 
 function toggleUserMenu() {
   const box = qs('#userMenu'); if (box.innerHTML) { box.innerHTML = ''; return; }
@@ -131,7 +140,7 @@ export async function route() {
   if (name === 'employees' && param) name = 'profile';
   if (!VIEWS[name]) name = 'dashboard';
   qsa('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === name || (name === 'profile' && a.dataset.nav === 'employees')));
-  qs('#pageTitle').textContent = TITLES[name]; document.title = `${TITLES[name]} · MarketHub`;
+  const pt = qs('#pageTitle'); pt.textContent = TITLES[name]; pt.classList.remove('title-in'); void pt.offsetWidth; pt.classList.add('title-in'); document.title = `${TITLES[name]} · MarketHub`;
   const view = qs('#view');
   if (current?.destroy) current.destroy();
   view.innerHTML = '<div class="grid g-4">' + '<div class="skeleton" style="height:130px"></div>'.repeat(4) + '</div><div class="skeleton" style="height:320px;margin-top:18px"></div>';
@@ -145,7 +154,7 @@ export async function route() {
 
 async function start() {
   try { await store.refresh(); } catch { return renderLogin(); }
-  renderShell(); await route();
+  renderShell(); startMotion(); await route();
   if (store.me.must_change_password) changePassword(true);
 }
 window.addEventListener('hashchange', () => { if (store.me) route(); });

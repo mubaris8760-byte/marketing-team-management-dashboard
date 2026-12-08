@@ -102,7 +102,7 @@ export async function uploadTo(entity_type, entity_id, after) {
 
 // ---------- content items ----------
 export const PLATFORMS = ['Instagram', 'YouTube', 'LinkedIn', 'Facebook', 'X / Twitter', 'Website', 'Blog', 'Email', 'WhatsApp', 'Print', 'Event'];
-export const CONTENT_TYPES = ['Reel', 'Post', 'Carousel', 'Story', 'Video', 'Short', 'Blog', 'Article', 'Poster', 'Banner', 'Newsletter', 'Ad', 'Motion Graphic'];
+export const CONTENT_TYPES = ['Reel', 'Post', 'Carousel', 'Story', 'Video', 'Short', 'Blog', 'Article', 'Poster', 'Banner', 'Newsletter', 'Ad', 'Motion Graphic', 'Logo Animation', 'Kinetic Typography', 'Animated Explainer', 'Lower Thirds', 'Animated Infographic', 'Title Sequence', '3D Animation'];
 export function openContentForm(c = null, defaults = {}, onSaved) {
   const lead = store.isLead;
   const approved = c && ['Approved', 'Scheduled', 'Published'].includes(c.stage);

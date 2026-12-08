@@ -95,3 +95,58 @@ test('validation and auth', async () => {
   assert.equal((await lead('/employees', { method: 'POST', body: { full_name: 'X', email: 'bad' } })).status, 400);
   const csrf = await fetch(base + '/api/logout', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' }); assert.equal(csrf.status, 415);
 });
+
+// ---------------- Excel import ----------------
+const b64 = (f) => 'data:application/octet-stream;base64,' + fs.readFileSync(path.join(__dirname, f)).toString('base64');
+function autoMap(fields, headers) {
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9%]/g, ''); const m = {};
+  for (const f of fields) { const cands = [f.key, f.label, ...f.aliases].map(norm); const h = headers.find(h => cands.includes(norm(h))); if (h) m[f.key] = h; }
+  return m;
+}
+async function importFile(api, type, file) {
+  const types = (await api('/import/types')).data; const def = types.find(t => t.key === type);
+  const sheets = (await api('/import/preview', { method: 'POST', body: { filename: file, data: b64(file) } })).data;
+  const s = sheets[0]; const map = autoMap(def.fields, s.headers);
+  const rows = s.rows.map((r, i) => { const o = { _row: s.headerRow + 1 + i }; for (const [k, h] of Object.entries(map)) o[k] = r[s.headers.indexOf(h)]; return o; });
+  return { map, res: await api('/import/run', { method: 'POST', body: { type, rows, source: file } }) };
+}
+
+test('import tasks from a real Excel tracker (title row, messy headers, mixed dates)', async () => {
+  const lead = await login('hisham');
+  const { map, res } = await importFile(lead, 'tasks', 'fixture-tasks.xlsx');
+  assert.equal(map.title, 'Task Name'); assert.equal(map.assignee, 'Assigned To'); assert.equal(map.due_date, 'Deadline');
+  assert.equal(res.status, 200); assert.equal(res.data.created, 3); assert.equal(res.data.errors.length, 1);
+  assert.match(res.data.errors[0].message, /Unknown employee/); assert.equal(res.data.errors[0].row, 6);
+  const tasks = (await lead('/tasks')).data;
+  const reel = tasks.find(t => t.title === 'Diwali reel edit');
+  assert.equal(reel.assignee, 'MUBARIS CK'); assert.equal(reel.due_date, '2026-12-12'); assert.equal(reel.status, 'In Progress'); assert.equal(reel.progress, 60); assert.equal(reel.project_name, 'Festive Campaign');
+  assert.equal(tasks.find(t => t.title === 'Festive poster').status, 'Completed');
+  assert.equal(tasks.find(t => t.title === 'Caption set').assignee, 'AHALYA');
+  const again = await importFile(lead, 'tasks', 'fixture-tasks.xlsx'); // re-import must not duplicate
+  assert.equal(again.res.data.created, 0);
+  assert.equal((await lead('/tasks')).data.filter(t => t.title === 'Diwali reel edit').length, 1);
+});
+
+test('import attendance with Excel times and leave codes', async () => {
+  const lead = await login('hisham');
+  const { res } = await importFile(lead, 'attendance', 'fixture-attendance.xlsx');
+  assert.equal(res.data.created + res.data.updated, 3, JSON.stringify(res.data.errors)); assert.equal(res.data.errors.length, 0);
+  const att = (await lead('/attendance?month=2026-12')).data.employees;
+  const rec = (name, d) => att.find(e => e.full_name === name).summary.records.find(r => r.date === d);
+  assert.equal(rec('MUBARIS CK', '2026-12-01').check_in, '09:40');
+  assert.equal(rec('AHALYA', '2026-12-02').status, 'Work From Home'); assert.equal(rec('AHALYA', '2026-12-02').check_out, '18:00');
+  assert.equal(rec('ABHINAND', '2026-12-02').status, 'Leave');
+});
+
+test('import permissions, templates and xlsx export', async () => {
+  const mub = await login('mubaris');
+  assert.equal((await mub('/import/run', { method: 'POST', body: { type: 'tasks', rows: [{ title: 'x' }] } })).status, 403);
+  const lead = await login('hisham'); const cookie = await (async () => { const r = await fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'hisham', password: 'Welcome@123' }) }); return r.headers.get('set-cookie').split(';')[0]; })();
+  const t = await fetch(base + '/api/import/template/attendance', { headers: { cookie } }); assert.equal(t.status, 200);
+  const { readWorkbook } = require('../lib/xlsx'); const wb = readWorkbook(Buffer.from(await t.arrayBuffer()), 't.xlsx');
+  assert.equal(wb[0].rows[0][0], 'Employee (name or ID)');
+  const x = await fetch(base + '/api/export/xlsx', { method: 'POST', headers: { cookie, 'Content-Type': 'application/json' }, body: JSON.stringify({ filename: 'a', sheets: [{ name: 'S', header: ['A'], rows: [[1], ['b']] }] }) });
+  assert.deepEqual(readWorkbook(Buffer.from(await x.arrayBuffer()), 'a.xlsx')[0].rows, [['A'], [1], ['b']]);
+  const sal = await lead('/import/run', { method: 'POST', body: { type: 'salary', rows: [{ _row: 2, employee: 'MR001', month: 'Jan 2027', basic: '₹25,000', deductions: '500' }] } });
+  assert.equal(sal.data.created, 1);
+});

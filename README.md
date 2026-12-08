@@ -53,6 +53,25 @@ Each user must change their password at first sign-in. Employee IDs can be edite
 
 Notifications (the bell) cover assignments, review requests, approvals, revisions, comments, mentions, announcements and feedback.
 
+## Excel & Google Sheets
+
+Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, content calendar, attendance, employees, projects and salary** (salary needs salary permission).
+
+1. Pick what you are importing. **Download template** gives a ready-made .xlsx with the right columns, but your own sheet works too.
+2. Upload a file (**.xlsx, .csv, or XML Spreadsheet**). Old binary **.xls** files must be re-saved as .xlsx. You can also paste a **Google Sheets / OneDrive link**.
+   - For a Google Sheet: Share → *Anyone with the link* → Viewer.
+3. Check the column matching. Columns are matched automatically, for example "Task Name" goes to Title and "Deadline" goes to Due date. You can change any match.
+4. Click **Import**. Rows that can't be read are listed by their row number, and nothing else is affected.
+
+How the data is read:
+- **Dates** are read day-first (01/12/2026 = 1 Dec). Formats like 5-Dec-2026 and Excel date cells also work.
+- **Attendance codes** P, A, WFH, HD, L and CL are understood.
+- **Re-importing** the same sheet updates existing rows instead of duplicating them.
+
+**Connected sheets.** A saved link can be synced again with one click, or automatically every hour.
+
+**Exports.** Every *Excel* button downloads a real formatted .xlsx file.
+
 ## Roles and privacy
 | | Lead | Member |
 |---|---|---|

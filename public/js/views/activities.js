@@ -5,7 +5,7 @@ import { openTask, openTaskForm } from './shared.js';
 const FOCUS = {
   'Content Writer': ['Social media captions', 'Blog writing', 'Website content', 'Video scripts', 'Marketing copy', 'Campaign content'],
   'Graphic Designer': ['Social media creatives', 'Posters and banners', 'Corporate designs', 'Event graphics', 'Branding materials', 'Marketing creatives'],
-  'Video Editor': ['Promotional videos', 'Instagram Reels', 'YouTube videos', 'Motion graphics', 'Corporate videos', 'Service explainer videos', 'Video colour grading'],
+  'Video Editor': ['Promotional videos', 'Instagram Reels', 'YouTube videos', 'Motion graphics', 'Logo animations', 'Kinetic typography', 'Animated explainers', 'Corporate videos', 'Service explainer videos', 'Video colour grading'],
 };
 const ICONS = { share: 'share', reel: 'reel', image: 'image', play: 'play', briefcase: 'briefcase', pen: 'pen', film: 'film', spark: 'spark', megaphone: 'megaphone', star: 'star', calendar: 'calendar', globe: 'globe', search: 'search', target: 'target', edit: 'edit', tag: 'tag' };
 

@@ -11,6 +11,7 @@ export default async function ({ el, param, query, store, route }) {
     <div class="search">${icon('search')}<input class="input" id="q" placeholder="Search tasks, descriptions, notes…"></div>
     <div class="seg" id="viewSeg"><button data-v="board">${icon('kanban')} Board</button><button data-v="list">${icon('list')} List</button></div>
     <button class="btn sm" id="xls">${icon('download')} Export</button>
+    ${lead ? `<a class="btn sm" href="#/import?type=tasks">${icon('sheet')} Import Excel</a>` : ''}
     <button class="btn primary" id="newTask">${icon('plus')} New task</button>
   </div>
   <div class="toolbar">

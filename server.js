@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { db, DB_FILE, DATA_DIR, hashPassword, verifyPassword } = require('./db');
+const XLSX = require('./lib/xlsx');
 
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -43,7 +44,9 @@ function num(v, field) { if (v == null || v === '') return 0; const n = Number(v
 function oneOf(v, list, field, dflt) { if (v == null || v === '') return dflt; if (!list.includes(v)) bad(`${field} must be one of: ${list.join(', ')}`); return v; }
 function intOrNull(v) { if (v == null || v === '') return null; const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; }
 
+let MUTE = false; // set during bulk imports to avoid flooding the activity log & notifications
 function logActivity(user, action, entity_type, entity_id, summary) {
+  if (MUTE) return;
   run('INSERT INTO activity_log (user_id, action, entity_type, entity_id, summary) VALUES (?,?,?,?,?)', user?.id ?? null, action, entity_type, entity_id ?? null, summary);
 }
 function audit(user, scope, employee_id, action, before, after) {
@@ -51,6 +54,7 @@ function audit(user, scope, employee_id, action, before, after) {
     user.id, scope, employee_id, action, before ? JSON.stringify(before) : null, after ? JSON.stringify(after) : null);
 }
 function notify(userIds, body, link, kind = 'info') {
+  if (MUTE) return;
   const st = db.prepare('INSERT INTO notifications (user_id, body, link, kind) VALUES (?,?,?,?)');
   [...new Set(userIds.filter(Boolean))].forEach(id => st.run(id, body, link || null, kind));
 }
@@ -856,6 +860,15 @@ route('GET', '/api/backups/:name', ({ user, params, res }) => {
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${n}"` }); res.end(fs.readFileSync(f)); return undefined;
 }, { raw: true });
 
+// ---------- spreadsheet import / export ----------
+function callRoute(method, pathname, user, body) { // run an API handler in-process (used by bulk import)
+  const r = routes.find(x => x.method === method && x.re.test(pathname)); if (!r) throw new Error('No route ' + pathname);
+  const m = r.re.exec(pathname); const params = {}; r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
+  return r.handler({ user, params, body: body || {}, query: {}, req: { socket: {} }, res: { setHeader() { } } });
+}
+const PLATFORMS = ['Instagram', 'YouTube', 'LinkedIn', 'Facebook', 'X / Twitter', 'Website', 'Blog', 'Email', 'WhatsApp', 'Print', 'Event'];
+const importer = require('./lib/importer')({ route, q, one, run, callRoute, logActivity, HttpError, setMute: (v) => { MUTE = v; }, isLead, PLATFORMS });
+
 // ---------- HTTP plumbing ----------
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.json': 'application/json' };
 function serveFile(res, file, extraHeaders = {}) {
@@ -919,4 +932,4 @@ try { makeBackup('auto'); } catch (e) { console.error('Backup failed', e.message
 setInterval(() => { try { makeBackup('auto'); } catch (e) { console.error('Backup failed', e.message); } }, 24 * 3600e3).unref();
 
 if (require.main === module) server.listen(PORT, () => console.log(`Marketing Department dashboard running at http://localhost:${PORT}`));
-module.exports = { server, makeBackup };
+module.exports = { server, makeBackup, importer };

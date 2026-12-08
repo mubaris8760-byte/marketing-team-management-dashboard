@@ -27,7 +27,7 @@ export default async function ({ el, param, store, route }) {
   let list = await api('/projects'); let q = '', st = '';
   el.innerHTML = `<div class="toolbar"><div class="search">${icon('search')}<input class="input" id="q" placeholder="Search projects…"></div>
     <select class="input sm" id="st" style="width:auto"><option value="">All statuses</option>${store.enums.projectStatus.map(s => `<option>${s}</option>`).join('')}</select>
-    <button class="btn sm" id="xls">${icon('download')} Export</button>${lead ? `<button class="btn primary" id="newP">${icon('plus')} New project</button>` : ''}</div>
+    <button class="btn sm" id="xls">${icon('download')} Export</button>${lead ? `<a class="btn sm" href="#/import?type=projects">${icon('sheet')} Import Excel</a>` : ''}${lead ? `<button class="btn primary" id="newP">${icon('plus')} New project</button>` : ''}</div>
     <div class="grid g-3" id="grid"></div>`;
   const draw = () => {
     const rows = list.filter(p => (!st || p.status === st) && (!q || (p.name + ' ' + (p.description || '')).toLowerCase().includes(q)));

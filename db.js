@@ -172,6 +172,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT );
+CREATE TABLE IF NOT EXISTS import_sources (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type TEXT NOT NULL, url TEXT NOT NULL,
+  sheet TEXT, mapping TEXT NOT NULL, auto_sync INTEGER DEFAULT 0, last_sync TEXT, last_result TEXT,
+  created_by INTEGER REFERENCES users(id), created_at TEXT DEFAULT (datetime('now'))
+);
 CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
 CREATE INDEX IF NOT EXISTS idx_att_emp ON attendance(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_comments ON comments(entity_type, entity_id);

@@ -32,7 +32,7 @@ export default async function ({ el, store, query, route }) {
   el.innerHTML = `
   <div class="hero-search">
     <div class="row between wrap"><div><h2>Find an employee</h2><p>Search by full or partial name, or Employee ID. Press <b>Enter</b> to open the profile.</p></div>
-      ${lead ? `<button class="btn primary" id="addEmp" style="margin-bottom:14px">${icon('plus')} Register employee</button>` : ''}</div>
+      ${lead ? `<div class="row" style="gap:8px;margin-bottom:14px"><button class="btn primary" id="addEmp">${icon('plus')} Register employee</button><a class="btn" href="#/import?type=employees">${icon('sheet')} Import from Excel</a></div>` : ''}</div>
     <div class="search" id="searchBox">
       ${icon('search')}<input class="input" id="empSearch" placeholder="Enter Employee Name or Employee ID..." autocomplete="off" aria-label="Search employees" role="combobox" aria-expanded="false" value="${esc(query.q || '')}">
       <div class="actions"><button class="btn sm ghost hidden" id="clearSearch">${icon('x')} Clear</button><button class="btn sm primary" id="goSearch">Search</button></div>

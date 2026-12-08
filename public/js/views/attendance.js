@@ -66,6 +66,7 @@ export default async function ({ el, store, query, route }) {
     el.innerHTML = `
     <div class="toolbar"><div style="flex:1"><h2>${lead ? 'Department attendance' : 'My attendance'}</h2><div class="muted small">${lead ? 'Click a day on the calendar to mark or edit attendance.' : 'Your personal attendance record (read-only). Use Check in / Check out on the dashboard.'}</div></div>
       ${monthNav(month)}
+      ${lead ? `<a class="btn sm" href="#/import?type=attendance">${icon('sheet')} Import Excel</a>` : ''}
       ${lead ? `<button class="btn sm" id="bulk">${icon('checkSquare')} Mark all present today</button>` : ''}
       <button class="btn sm" id="xls">${icon('download')} Excel</button><button class="btn sm" id="pdf">${icon('printer')} PDF</button></div>
     ${lead ? `<div class="card" style="margin-bottom:18px"><div class="card-h"><div><h2>Today · ${fmtDate(today)}</h2></div></div>

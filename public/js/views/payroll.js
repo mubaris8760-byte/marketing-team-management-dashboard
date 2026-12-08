@@ -46,7 +46,7 @@ export default async function ({ el, store, query }) {
     el.innerHTML = `
     <div class="alert info" style="margin-bottom:16px">${icon('shield')}<div><b>Confidential.</b> ${d.canEdit ? 'You are salary-authorized. Every change is written to the salary audit history.' : 'You can view only your own salary records. Salary data never appears on the public dashboard.'}</div></div>
     <div class="toolbar"><div style="flex:1"><h2>Payroll · ${fmtMonth(month)}</h2></div>${monthNav(month)}
-      <button class="btn sm" id="xls">${icon('download')} Excel</button><button class="btn sm" id="pdf">${icon('printer')} PDF</button></div>
+      <button class="btn sm" id="xls">${icon('download')} Excel</button><button class="btn sm" id="pdf">${icon('printer')} PDF</button>${d.canEdit ? `<a class="btn sm" href="#/import?type=salary">${icon('sheet')} Import Excel</a>` : ''}</div>
     ${d.canEdit ? `<div class="grid g-4" style="margin-bottom:18px">
       ${[['Total basic', sum('basic'), 'wallet'], ['Allowances + incentives', sum('allowances') + sum('incentives'), 'plus'], ['Deductions', sum('deductions'), 'alert'], ['Total net payroll', sum('net'), 'chart']].map(([l, v, ic], i) => `<div class="card kpi ${i === 3 ? 'primary' : ''}"><div class="kpi-icon">${icon(ic)}</div><div class="kpi-label">${l}</div><div class="kpi-value">${fmtMoney(v)}</div><div class="kpi-foot">${recs.length}/${rows.length} records entered</div></div>`).join('')}</div>` : ''}
     <div class="card"><div class="card-h"><div><h2>Salary records</h2><div class="muted">Basic + allowances + incentives − deductions = net</div></div></div>

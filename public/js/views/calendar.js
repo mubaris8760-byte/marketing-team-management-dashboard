@@ -42,6 +42,7 @@ export default async function ({ el, query, store, route }) {
       <span style="flex:1"></span>
       <div class="seg">${['day', 'week', 'month'].map(v => `<button class="${state.view === v ? 'on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')}</div>
       <button class="btn sm" id="xls">${icon('download')}</button>
+      ${store.isLead ? `<a class="btn sm" href="#/import?type=content">${icon('sheet')} Import Excel</a>` : ''}
       <button class="btn primary" id="add">${icon('plus')} Plan content</button></div>
     <div class="toolbar">
       <select class="input sm" id="fPlat" style="width:auto"><option value="">All platforms</option>${PLATFORMS.map(p => `<option ${state.platform === p ? 'selected' : ''}>${p}</option>`).join('')}</select>
