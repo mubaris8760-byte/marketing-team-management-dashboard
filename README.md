@@ -1,0 +1,96 @@
+# MarketHub – Marketing Department Management System
+
+A working management system for **one Marketing Department Lead and three team members**. It covers projects, tasks, the content calendar and approvals, employee and HR records, attendance, salary and payroll, grades and promotions, performance reviews, team communication and analytics.
+
+* **No dependencies.** It needs only Node.js 22.5 or later and uses Node's built-in SQLite. There is nothing to `npm install`.
+* **Persistent database.** Data is stored in `data/marketing.db` (SQLite with WAL), not in browser storage.
+* **Secure by default.** Passwords are hashed with scrypt. Sessions use HttpOnly SameSite cookies. Uploaded files are only served to signed-in users. Login attempts are rate-limited.
+
+## Quick start
+
+```bash
+npm start            # → http://localhost:3000   (PORT=8080 npm start to change)
+npm test             # API tests: permissions, workflows, search, validation
+```
+
+| Account | Role | Username | First password |
+|---|---|---|---|
+| HISHAM SATHAR | Marketing Department Team Lead (administrator) | `hisham` | `Welcome@123` |
+| AHALYA | Content Writer · Grade F2 · `MR002` | `ahalya` | `Welcome@123` |
+| ABHINAND | Graphic Designer · Grade E4 · `MR003` | `abhinand` | `Welcome@123` |
+| MUBARIS CK | Video Editor · Grade E1 · `MR001` | `mubaris` | `Welcome@123` |
+
+Each user must change their password at first sign-in. Employee IDs can be edited in the employee's profile.
+
+### What was seeded and what was not
+* **Real records:** the lead account, the three employee profiles (exact names, designations and grades), the grade scale (E1–E5, F1–F3, configurable) and the 15 marketing activity categories.
+* **Left blank on purpose:** date of birth, phone, email, address, emergency contact, joining date, salaries, attendance and promotions. Enter them in the app.
+* **Demo items** (`demo=1`): 3 projects, 12 tasks, 7 content items and 1 announcement. These are there so the dashboard isn't empty. Remove them in **Settings → Demonstration data**.
+
+## Modules (sidebar)
+1. **Dashboard**: KPIs (members, projects, tasks, pending, overdue, upcoming, today's attendance, monthly performance, overall progress), charts, team cards with workload and productivity, deadlines, activity and announcements. Members can check in and out here.
+2. **Employee Management**: a prominent search for *"Enter Employee Name or Employee ID..."*.
+   * Matches full name, partial name or ID, case-insensitively, with suggestions (photo, name, ID) as you type.
+   * Arrow keys move through suggestions and **Enter** opens that one profile.
+   * If nothing matches it shows *"No employee found. Please check the name or Employee ID."*
+   * **Clear** returns to the directory.
+
+   The Lead can register employees, with an optional login.
+3. **Individual profile** (`#/employees/:id`) has 10 tabs: Personal details, Attendance (calendar), Salary & Payroll, Performance, Promotion history (timeline), Employee grade, Assigned tasks, Project history, Monthly reports, Notes & feedback. It also supports photo upload and print-to-PDF.
+4. **Task Management**: Kanban board (drag and drop) or a sortable list, with search and filters (member, status, priority, project, activity, deadline). Tasks have comments, deliverable uploads, reference links, notes, progress and a per-task activity history.
+   * Statuses: Not Started → In Progress → Pending Review → Revision Required → Completed.
+   * Members request review. Only the Lead approves or asks for a revision.
+5. **Projects**: owner, members, dates, optional budget, automatic or manual progress, status, notes, related tasks, campaign content, files and discussion.
+6. **Marketing Activities**: 15 built-in categories plus custom ones. Shows the default focus per designation (writer, designer, editor) without restricting cross-functional assignment.
+7. **Content Calendar**: day, week and month views, colour-coded by stage. The workflow is Idea → Planning → Production → Review → **Approved (Lead only)** → Scheduled → Published. Items hold caption, script, references and files.
+8. **Attendance**: Present, Absent, Half Day, WFH and Leave, with check-in and check-out times. Hours worked and late arrivals (from the configurable start time and grace period) are calculated automatically. Includes a monthly calendar, percentages, leave balance and Excel/PDF export.
+9. **Performance**: tasks completed and pending, on-time rate, content published, project contributions, revisions, productivity and attendance. Shows monthly and quarterly comparisons. The Lead writes constructive reviews (strengths, development areas, goals) and employees acknowledge and respond.
+10. **Salary & Payroll**: basic + allowances + incentives − deductions = net, payment status and date, revision history and a salary audit log.
+11. **Promotion & Grades**: promotion timeline (previous and new designation and grade, date, salary revision, remarks, notes), grade change history and a configurable grade scale.
+12. **Reports & Analytics**: interactive SVG charts covering individual and department productivity, weekly, monthly and quarterly trends, task distribution, workload, publishing by platform, campaign performance, categories and attendance. Exports to Excel (multi-sheet) and PDF (print).
+13. **Team Communication**: discussion channels (general plus one per project, with @mentions), announcements, daily work updates (done, next, blockers), shared deadlines and a searchable activity log.
+14. **Settings**: department settings, the permission matrix, user accounts (password reset), backups and demo-data removal.
+
+Notifications (the bell) cover assignments, review requests, approvals, revisions, comments, mentions, announcements and feedback.
+
+## Roles and privacy
+| | Lead | Member |
+|---|---|---|
+| Projects, task board, calendar, discussion | Full access | View; work on own tasks |
+| Create or assign tasks | Anyone | Self only |
+| Approve tasks and content | ✓ | Submit for review |
+| Personal HR data, attendance, reviews, career history | All employees | **Own only** |
+| Salary | **Only if salary-authorized** | **Own only (read)** |
+
+Other employees' profiles show members only public fields (photo, name, ID, designation, grade, task statistics). Salary amounts never reach the dashboard, activity log, notifications or other members. Every salary, grade, promotion, profile and access change is written to `audit_log`.
+
+**Salary authorization is a separate permission that can only be changed on the server**, not from the web UI:
+```bash
+node manage.js users
+node manage.js salary-access hisham off     # or: on  (the Lead is authorized initially)
+node manage.js reset-password ahalya NewPass123
+```
+
+## Backup and recovery
+* A backup (`data/backups/*.db`) is made automatically on start and every 24 h. The last 30 are kept.
+* The Lead can create and download backups in **Settings**. You can also run `npm run backup`.
+* To restore, stop the server, then run `node manage.js restore data/backups/<file>.db`. The current database is saved first.
+* Back up the `data/` folder (database and uploads) to off-site storage regularly.
+
+## Project layout
+```
+server.js          HTTP server, auth, permissions, REST API (~60 endpoints)
+db.js              schema + first-run seed
+manage.js          admin CLI (salary access, password reset, backup/restore)
+public/
+  index.html, css/app.css      design system (light/grey, blue accent, responsive, print)
+  js/ui.js         reusable components: api, modal, forms, table, badges, KPI, exports
+  js/charts.js     interactive SVG charts (bar, line, donut, rings, h-bars)
+  js/app.js        shell, router, login, notifications
+  js/views/*.js    one module per page + shared dialogs
+test/api.test.js   end-to-end API tests
+```
+To add a page, create `public/js/views/<name>.js` that exports `default async ({ el, store, route }) => {}`, then register it in `VIEWS` and `NAV` in `app.js`. To add an endpoint, add a `route('METHOD', '/api/...', handler)` in `server.js`.
+
+## Notes for production
+Run it behind HTTPS (for example nginx or Caddy) and add `Secure` to the cookie in `server.js`. Use `DATA_DIR=/var/lib/markethub` to keep data outside the code folder. The app uses Google Fonts (Inter) when online and falls back to system fonts otherwise.

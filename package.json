@@ -1,0 +1,14 @@
+{
+  "name": "markethub-marketing-department",
+  "version": "1.0.0",
+  "description": "Marketing Department Management System – projects, tasks, content calendar, HR, attendance, payroll, performance and analytics.",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --no-warnings server.js",
+    "dev": "node --no-warnings --watch server.js",
+    "backup": "node --no-warnings manage.js backup",
+    "test": "node --no-warnings --test test/*.test.js"
+  }
+}
