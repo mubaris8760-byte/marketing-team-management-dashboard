@@ -466,3 +466,19 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .src-item { padding: 12px; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; }
 .ci-sm { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--primary-50); color: var(--primary); flex: none; }
 @media (max-width: 640px) { .float-chips { display: none; } }
+
+/* recognised-layout banner on the import page */
+.detect-banner { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; margin-bottom: 14px; border-radius: 14px; background: linear-gradient(120deg, #EEF0FF, #F5F0FF); border: 1px solid #DCDFFF; animation: pop .5s var(--ease); }
+.detect-banner > svg.i { width: 22px; height: 22px; color: var(--primary); flex: none; margin-top: 2px; animation: floaty 3s ease-in-out infinite; }
+/* KPI scorecards */
+.kpi-card { position: relative; }
+.kpi-ring { position: relative; width: 84px; height: 84px; flex: none; }
+.kpi-ring svg { width: 84px; height: 84px; }
+.kpi-ring > div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.kpi-ring b { font-size: 18px; line-height: 1; } .kpi-ring span { font-size: 10px; color: var(--muted); }
+.kpi-table td { padding-top: 8px; padding-bottom: 8px; }
+.kpi-in { width: 64px; padding-left: 6px; padding-right: 6px; text-align: right; transition: border-color .2s, background .2s; }
+.kpi-in.k-green { border-color: #9FE2BC; background: #F3FCF7; } .kpi-in.k-blue { border-color: #C7CBF8; background: #F5F6FF; }
+.kpi-in.k-amber { border-color: #F5D48A; background: #FFFBF0; } .kpi-in.k-red { border-color: #F5B5B7; background: #FFF5F5; }
+.kpi-grid.g-3 { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); }
+.kpi-table th, .kpi-table td { padding-left: 8px; padding-right: 8px; }

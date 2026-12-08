@@ -172,6 +172,20 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT );
+CREATE TABLE IF NOT EXISTS kpis (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  name TEXT NOT NULL, target TEXT, weight REAL DEFAULT 0, sort INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE (employee_id, name)
+);
+CREATE TABLE IF NOT EXISTS kpi_scores (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kpi_id INTEGER NOT NULL REFERENCES kpis(id) ON DELETE CASCADE,
+  month TEXT NOT NULL, score REAL, note TEXT,
+  updated_by INTEGER REFERENCES users(id), updated_at TEXT DEFAULT (datetime('now')),
+  UNIQUE (kpi_id, month)
+);
 CREATE TABLE IF NOT EXISTS import_sources (
   id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type TEXT NOT NULL, url TEXT NOT NULL,
   sheet TEXT, mapping TEXT NOT NULL, auto_sync INTEGER DEFAULT 0, last_sync TEXT, last_result TEXT,

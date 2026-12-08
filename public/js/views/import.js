@@ -72,13 +72,19 @@ export default async function ({ el, store, query, route }) {
 
   async function load(body) {
     qs('#loading', wiz)?.classList.remove('hidden');
-    try { st.sheets = await api('/import/preview', { method: 'POST', body }); st.sheet = 0; st.map = autoMap(def().fields, st.sheets[0].headers); steps(3); drawStart(); qs('#mapArea', wiz).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    try { st.sheets = await api('/import/preview', { method: 'POST', body }); pickSheet(0); steps(3); drawStart(); qs('#mapArea', wiz).scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     catch (e) { fail(e); } finally { qs('#loading', wiz)?.classList.add('hidden'); }
   }
 
+  // a recognised layout (work log, attendance panel, KPI sheet) selects the right data type by itself
+  function pickSheet(i) {
+    st.sheet = i; const dt = st.sheets[i].detected?.type;
+    if (dt && types.some(t => t.key === dt)) st.type = dt;
+    st.map = autoMap(def().fields, st.sheets[i].headers);
+  }
   function mappedRows() {
     const s = st.sheets[st.sheet];
-    return s.rows.map((r, i) => { const o = { _row: s.headerRow + 1 + i }; for (const [k, h] of Object.entries(st.map)) if (h) o[k] = r[s.headers.indexOf(h)]; return o; });
+    return s.rows.map((r, i) => { const o = { _row: s.rowNums?.[i] ?? s.headerRow + 1 + i }; for (const [k, h] of Object.entries(st.map)) if (h) o[k] = r[s.headers.indexOf(h)]; return o; });
   }
 
   function drawMap() {
@@ -87,6 +93,8 @@ export default async function ({ el, store, query, route }) {
     const prev = mappedRows().slice(0, 5); const cols = d.fields.filter(f => st.map[f.key]);
     qs('#mapArea', wiz).innerHTML = `<div class="card"><div class="card-h"><div><h2>3 · Check the columns</h2><div class="muted">${s.total} data rows found · header on row ${s.headerRow}</div></div>
       ${st.sheets.length > 1 ? `<select class="input sm" id="sheetSel" style="width:auto">${st.sheets.map((x, i) => `<option value="${i}" ${i === st.sheet ? 'selected' : ''}>${esc(x.name)} (${x.total})</option>`).join('')}</select>` : `<span class="badge">${icon('sheet')} ${esc(s.name)}</span>`}</div>
+      ${s.detected ? `<div class="detect-banner">${icon('sparkle')}<div><b>${esc(s.detected.title)}</b><div class="small">${esc(s.detected.summary)}</div>
+        ${s.detected.warnings?.length ? `<details style="margin-top:8px"><summary class="small strong" style="color:var(--warning);cursor:pointer">${s.detected.warnings.length} thing${s.detected.warnings.length > 1 ? 's' : ''} to check in your sheet</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">${s.detected.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="tiny muted" style="margin-top:4px">Imported exactly as written – fix the sheet and import again to correct them.</div></details>` : ''}</div></div>` : ''}
       <div class="table-wrap"><table class="table"><thead><tr><th>Dashboard field</th><th>Column in your sheet</th><th>First row value</th></tr></thead><tbody>
       ${d.fields.map(f => `<tr><td><b>${esc(f.label)}</b>${f.required ? ' <span style="color:var(--danger)">*</span>' : ''}</td>
         <td><select class="input sm map-sel ${st.map[f.key] ? 'mapped' : ''}" data-f="${f.key}"><option value="">— Don’t import —</option>${s.headers.map(h => `<option ${st.map[f.key] === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select></td>
@@ -98,7 +106,7 @@ export default async function ({ el, store, query, route }) {
       ${st.url ? `<div class="row wrap" style="gap:18px;margin-bottom:14px"><label class="check"><input type="checkbox" id="saveConn" checked> Save this link as a connected sheet</label><label class="check"><input type="checkbox" id="autoSync"> Auto-sync every hour</label><input class="input sm" id="connName" style="max-width:260px" placeholder="Connection name" value="${esc(d.label + ' sheet')}"></div>` : ''}
       <button class="btn primary" id="runBtn" ${missing.length ? 'disabled' : ''} style="height:46px;padding:0 22px">${icon('upload')} Import ${s.total} rows as ${esc(d.label.toLowerCase())}</button>
       <div id="result" style="margin-top:14px"></div></div>`;
-    qs('#sheetSel', wiz) && (qs('#sheetSel', wiz).onchange = (e) => { st.sheet = Number(e.target.value); st.map = autoMap(d.fields, st.sheets[st.sheet].headers); drawMap(); });
+    qs('#sheetSel', wiz) && (qs('#sheetSel', wiz).onchange = (e) => { pickSheet(Number(e.target.value)); drawStart(); });
     qsa('.map-sel', wiz).forEach(sel => sel.onchange = () => { st.map[sel.dataset.f] = sel.value; drawMap(); });
     qs('#runBtn', wiz).onclick = async () => {
       const btn = qs('#runBtn', wiz); btn.disabled = true; btn.innerHTML = `<span class="spinner"></span> Importing…`; steps(4);
@@ -114,7 +122,7 @@ export default async function ({ el, store, query, route }) {
   function renderResult(box, r) {
     if (r.error) { box.innerHTML = `<div class="alert danger">${icon('alert')}<div>${esc(r.error)}</div></div>`; return; }
     box.innerHTML = `<div class="grid g-4" style="gap:10px"><div class="stat-mini green"><b>${r.created}</b><span>New</span></div><div class="stat-mini blue"><b>${r.updated}</b><span>Updated</span></div><div class="stat-mini"><b>${r.skipped}</b><span>Unchanged</span></div><div class="stat-mini red"><b>${r.errors.length}</b><span>Need fixing</span></div></div>
-      ${r.errors.length ? `<div style="margin-top:12px;max-height:240px;overflow:auto">${r.errors.map(e => `<div class="row small" style="padding:6px 0;border-bottom:1px dashed var(--border)"><span class="badge b-red">Row ${e.row}</span>${esc(e.message)}</div>`).join('')}</div><div class="small muted" style="margin-top:6px">Fix these rows in your sheet and import again – rows already imported won’t be duplicated.</div>` : `<div class="alert info" style="margin-top:12px">${icon('check')}<div>All rows imported successfully. <a href="#/${({ tasks: 'tasks', content: 'calendar', attendance: 'attendance', employees: 'employees', projects: 'projects', salary: 'payroll' })[st.type]}">View them →</a></div></div>`}`;
+      ${r.errors.length ? `<div style="margin-top:12px;max-height:240px;overflow:auto">${r.errors.map(e => `<div class="row small" style="padding:6px 0;border-bottom:1px dashed var(--border)"><span class="badge b-red">Row ${e.row}</span>${esc(e.message)}</div>`).join('')}</div><div class="small muted" style="margin-top:6px">Fix these rows in your sheet and import again – rows already imported won’t be duplicated.</div>` : `<div class="alert info" style="margin-top:12px">${icon('check')}<div>All rows imported successfully. <a href="#/${({ tasks: 'tasks', content: 'calendar', attendance: 'attendance', employees: 'employees', projects: 'projects', salary: 'payroll', kpi: 'performance' })[st.type]}">View them →</a></div></div>`}`;
   }
 
   async function drawSources() {

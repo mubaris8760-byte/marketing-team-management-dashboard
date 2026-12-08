@@ -1,6 +1,7 @@
 import { api, esc, icon, avatar, gradeBadge, progress, qs, qsa, formModal, toast, fmtMonth, timeAgo, emptyState, exportExcel, printPDF, todayISO } from '../ui.js';
 import { barChart, lineChart, legend, SERIES } from '../charts.js';
 import { store } from '../store.js';
+import { kpiScorecards } from './kpi.js';
 
 const RATINGS = [['quality', 'Quality of work'], ['timeliness', 'Timeliness'], ['collaboration', 'Collaboration'], ['creativity', 'Creativity & initiative']];
 const stars = (n) => n ? `<span style="color:#F59E0B;letter-spacing:1px">${'★'.repeat(n)}<span style="color:#E2E4EC">${'★'.repeat(5 - n)}</span></span>` : '<span class="muted">—</span>';
@@ -52,6 +53,7 @@ export default async function ({ el, store, route }) {
       <div class="stat-mini"><b>${s.projects}</b><span>Project contributions</span></div><div class="stat-mini red"><b>${s.revisions}</b><span>Revisions required</span></div></div>
     <div style="margin-top:14px"><div class="row between small"><span class="muted">Productivity</span><b>${s.productivity}%</b></div><div style="margin-top:6px">${progress(s.productivity)}</div></div>
     <div style="margin-top:10px"><div class="row between small"><span class="muted">Attendance (6-mo avg)</span><b>${attAvg == null ? '—' : attAvg + '%'}</b></div><div style="margin-top:6px">${progress(attAvg || 0, 'green')}</div></div></div>`; }).join('')}</div>
+  <div id="kpiBox" style="margin-top:22px"></div>
   <div class="grid g-2" style="margin-top:18px">
     <div class="card"><div class="card-h"><div><h2>Monthly productivity</h2><div class="muted">Tasks completed per member</div></div>${legend(members.map((m, i) => [m.full_name, colors[i]]))}</div><div id="mChart"></div></div>
     <div class="card"><div class="card-h"><div><h2>Quarterly comparison</h2><div class="muted">Tasks completed per quarter</div></div></div><div id="qChart"></div></div>
@@ -62,6 +64,7 @@ export default async function ({ el, store, route }) {
   lineChart(qs('#mChart', el), { labels, series: members.map((m, i) => ({ name: m.full_name, color: colors[i], values: m.monthly.map(x => x.completed) })), area: false, height: 220 });
   const qs_ = [...new Set(rep.months.map(quarterOf))];
   barChart(qs('#qChart', el), { labels: qs_, series: members.map((m, i) => ({ name: m.full_name, color: colors[i], values: qs_.map(q => m.monthly.filter(x => quarterOf(x.month) === q).reduce((a, x) => a + x.completed, 0)) })), height: 220 });
+  kpiScorecards(qs('#kpiBox', el), { lead });
   qs('#newRev', el) && (qs('#newRev', el).onclick = () => openReviewForm(null, () => route()));
   qsa('[data-ack]', el).forEach(b => b.onclick = () => formModal({ title: 'Acknowledge feedback', size: 'narrow', fields: [{ name: 'response', label: 'Your response (optional)', type: 'textarea', full: true }], submit: 'Acknowledge', onSubmit: async (v) => { await api(`/reviews/${b.dataset.ack}/ack`, { method: 'POST', body: v }); toast('Feedback acknowledged'); route(); } }));
   qs('#xls', el).onclick = () => exportExcel('performance-report', [

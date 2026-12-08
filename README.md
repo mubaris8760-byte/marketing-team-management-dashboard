@@ -55,7 +55,7 @@ Notifications (the bell) cover assignments, review requests, approvals, revision
 
 ## Excel & Google Sheets
 
-Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, content calendar, attendance, employees, projects and salary** (salary needs salary permission).
+Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, content calendar, attendance, KPI targets, employees, projects and salary** (salary needs salary permission).
 
 1. Pick what you are importing. **Download template** gives a ready-made .xlsx with the right columns, but your own sheet works too.
 2. Upload a file (**.xlsx, .csv, or XML Spreadsheet**). Old binary **.xls** files must be re-saved as .xlsx. You can also paste a **Google Sheets / OneDrive link**.
@@ -67,6 +67,11 @@ How the data is read:
 - **Dates** are read day-first (01/12/2026 = 1 Dec). Formats like 5-Dec-2026 and Excel date cells also work.
 - **Attendance codes** P, A, WFH, HD, L and CL are understood.
 - **Re-importing** the same sheet updates existing rows instead of duplicating them.
+
+**Your own tracker layouts are recognised automatically** (Google Sheets tabs or their CSV downloads):
+- **Daily work log** (*No. / Assigned Date / Assigned Work / Status / Completion Date / Data-Link*): lines with a blank date take the date above. Month label rows are skipped. Work logged "IN PROGRESS" and later "Completed" becomes one task with its start and finish dates. The owner comes from the tab name (e.g. *Mubaris*). Dates that jump to another month are listed for checking.
+- **Attendance panel** (one row per person, *Shift Details / Shift Hour / OT / WFH* per day): "General" = Present and "Halfday" = Half Day. Hours and OT go into the notes. Empty days are left blank.
+- **Monthly targets** (a name, then *KPI / Monthly Target / Weight* … *Total*): these become **KPI scorecards** on the Performance page and in each profile. The Lead enters each month's % achieved and the weighted score is calculated. Members see only their own scorecard.
 
 **Connected sheets.** A saved link can be synced again with one click, or automatically every hour.
 

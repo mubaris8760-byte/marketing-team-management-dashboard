@@ -5,6 +5,7 @@ import { attendanceCalendar, summaryStats, monthNav, shiftMonth } from './attend
 import { openSalaryForm, openRevisionForm, payBadge } from './payroll.js';
 import { openPromotionForm, openGradeForm } from './promotions.js';
 import { openReviewForm, reviewCard } from './performance.js';
+import { kpiScorecards } from './kpi.js';
 import { openTask } from './shared.js';
 
 const TABS = [['personal', 'Personal Details', 'user'], ['attendance', 'Attendance', 'clock'], ['salary', 'Salary & Payroll', 'wallet'], ['performance', 'Performance', 'trending'], ['promotion', 'Promotion History', 'award'], ['grade', 'Employee Grade', 'star'], ['tasks', 'Assigned Tasks', 'checkSquare'], ['projects', 'Project History', 'folder'], ['reports', 'Monthly Reports', 'chart'], ['notes', 'Notes & Feedback', 'message']];
@@ -95,9 +96,11 @@ export default async function ({ el, param, query, store, route }) {
       case 'performance':
         body.innerHTML = `<div class="grid g-4" style="margin-bottom:18px">
           ${[['Tasks completed', s.completed, 'green'], ['Tasks pending', s.pending, 'amber'], ['On-time completion', s.onTimeRate + '%', 'blue'], ['Content published', s.published, ''], ['Project contributions', s.projects, ''], ['Revisions required', s.revisions, 'red'], ['Productivity', s.productivity + '%', 'blue'], ['Attendance', p.attendance?.percentage != null ? p.attendance.percentage + '%' : '—', 'green']].map(([l, v, c]) => `<div class="stat-mini ${c}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+          ${a.private ? '<div id="kpiBox" style="margin-bottom:18px"></div>' : ''}
           <div class="card" style="margin-bottom:18px"><div class="card-h"><div><h2>Monthly productivity</h2><div class="muted">Completed vs due, published content</div></div>${legend([['Completed', '#4353FF'], ['Due', '#C7CBF8'], ['Published', '#12A150']])}</div><div id="perfChart"></div></div>
           <div class="card"><div class="card-h"><div><h2>Performance reviews & feedback</h2><div class="muted">Constructive development – strengths, growth areas and goals</div></div>${a.lead ? `<button class="btn primary sm" id="addRev">${icon('plus')} Write review</button>` : ''}</div>
           ${!a.private ? lockedState('Feedback is shared privately between the employee and the Lead.') : p.reviews.length ? p.reviews.map(r => reviewCard(r, a.self)).join('') : emptyState('No reviews yet', 'star')}</div>`;
+        qs('#kpiBox', body) && kpiScorecards(qs('#kpiBox', body), { lead: a.lead, employeeId: e.id });
         lineChart(qs('#perfChart', body), { labels: p.monthly.map(m => fmtMonth(m.month)), series: [{ name: 'Completed', color: '#4353FF', values: p.monthly.map(m => m.completed) }, { name: 'Due', color: '#C7CBF8', values: p.monthly.map(m => m.due), dash: true }, { name: 'Published', color: '#12A150', values: p.monthly.map(m => m.published) }], height: 220 });
         qs('#addRev', body) && (qs('#addRev', body).onclick = () => openReviewForm(e.id, refresh));
         qsa('[data-ack]', body).forEach(b => b.onclick = () => formModal({ title: 'Acknowledge feedback', size: 'narrow', fields: [{ name: 'response', label: 'Your response (optional)', type: 'textarea', full: true }], submit: 'Acknowledge', onSubmit: async (v) => { await api(`/reviews/${b.dataset.ack}/ack`, { method: 'POST', body: v }); toast('Thanks – feedback acknowledged'); refresh(); } }));

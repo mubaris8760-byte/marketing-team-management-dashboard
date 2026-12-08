@@ -778,6 +778,56 @@ route('GET', '/api/activity', ({ query }) => {
   return q('SELECT a.*, u.display_name, u.photo FROM activity_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT ?', lim);
 });
 
+// --- KPI scorecards (monthly targets per member) ---
+// Visible to the Lead and to the employee themself; only the Lead sets targets and scores.
+function kpiCard(empId, month) {
+  const kpis = q('SELECT id, name, target, weight, sort FROM kpis WHERE employee_id=? ORDER BY sort, id', empId);
+  const sc = Object.fromEntries(q('SELECT s.kpi_id, s.score, s.note FROM kpi_scores s JOIN kpis k ON k.id=s.kpi_id WHERE k.employee_id=? AND s.month=?', empId, month).map(x => [x.kpi_id, x]));
+  const items = kpis.map(k => ({ ...k, score: sc[k.id]?.score ?? null, note: sc[k.id]?.note ?? null }));
+  const scored = items.filter(i => i.score != null); const w = scored.reduce((a, i) => a + (i.weight || 0), 0);
+  const total = !scored.length ? null : Math.round(w ? scored.reduce((a, i) => a + i.score * (i.weight || 0), 0) / w : scored.reduce((a, i) => a + i.score, 0) / scored.length);
+  const history = q('SELECT s.month, SUM(s.score * k.weight) / NULLIF(SUM(k.weight), 0) w, AVG(s.score) a FROM kpi_scores s JOIN kpis k ON k.id=s.kpi_id WHERE k.employee_id=? AND s.score IS NOT NULL GROUP BY s.month ORDER BY s.month', empId).map(h => ({ month: h.month, total: Math.round(h.w ?? h.a) }));
+  return { employee_id: empId, month, items, total, scored: scored.length, weightTotal: Math.round(kpis.reduce((a, k) => a + (k.weight || 0), 0)), history };
+}
+const kpiWeight = (v) => { if (v == null || v === '') return 0; const n = Number(String(v).replace('%', '')); if (!Number.isFinite(n) || n < 0 || n > 100) bad('Weight must be between 0 and 100 (%).'); return n; };
+route('GET', '/api/kpis', ({ user, query }) => {
+  const month = MONTH_RE.test(query.month || '') ? query.month : new Date().toISOString().slice(0, 7);
+  const emps = q("SELECT id, full_name, photo, designation, grade FROM employees WHERE IFNULL(employment_status,'Active') != 'Exited' ORDER BY id").filter(e => (!query.employee_id || e.id === Number(query.employee_id)) && canSeePrivate(user, e.id));
+  return emps.map(e => ({ ...e, ...kpiCard(e.id, month) }));
+});
+route('POST', '/api/kpis', ({ user, body }) => {
+  needLead(user); const empId = intOrNull(body.employee_id); one('SELECT 1 FROM employees WHERE id=?', empId) || bad('Select an employee.');
+  const name = str(body.name, 200) || bad('KPI name is required.');
+  if (one('SELECT 1 FROM kpis WHERE employee_id=? AND lower(name)=lower(?)', empId, name)) bad('This employee already has a KPI with that name.');
+  const sort = (one('SELECT MAX(sort) m FROM kpis WHERE employee_id=?', empId)?.m ?? 0) + 1;
+  const id = run('INSERT INTO kpis (employee_id, name, target, weight, sort) VALUES (?,?,?,?,?)', empId, name, str(body.target, 300), kpiWeight(body.weight), sort).lastInsertRowid;
+  logActivity(user, 'create', 'kpi', id, `added KPI “${name}” for ${one('SELECT full_name FROM employees WHERE id=?', empId).full_name}`); return { id };
+});
+route('PUT', '/api/kpis/:id', ({ user, params, body }) => {
+  needLead(user); const k = one('SELECT * FROM kpis WHERE id=?', params.id) || notFound();
+  const name = body.name !== undefined ? (str(body.name, 200) || bad('KPI name is required.')) : k.name;
+  run('UPDATE kpis SET name=?, target=?, weight=? WHERE id=?', name, body.target !== undefined ? str(body.target, 300) : k.target, body.weight !== undefined ? kpiWeight(body.weight) : k.weight, k.id);
+  return { ok: true };
+});
+route('DELETE', '/api/kpis/:id', ({ user, params }) => {
+  needLead(user); const k = one('SELECT * FROM kpis WHERE id=?', params.id) || notFound();
+  run('DELETE FROM kpis WHERE id=?', k.id); logActivity(user, 'delete', 'kpi', k.id, `removed KPI “${k.name}”`); return { ok: true };
+});
+route('PUT', '/api/kpis-scores', ({ user, body }) => {
+  needLead(user); const empId = intOrNull(body.employee_id); const month = MONTH_RE.test(body.month || '') ? body.month : bad('Month must be YYYY-MM.');
+  const emp = one('SELECT id, full_name FROM employees WHERE id=?', empId) || bad('Select an employee.');
+  let n = 0;
+  for (const s of (Array.isArray(body.scores) ? body.scores : [])) {
+    const k = one('SELECT id FROM kpis WHERE id=? AND employee_id=?', intOrNull(s.kpi_id), empId); if (!k) continue;
+    if (s.score === '' || s.score == null) { run('DELETE FROM kpi_scores WHERE kpi_id=? AND month=?', k.id, month); continue; }
+    const v = Number(String(s.score).replace('%', '')); if (!Number.isFinite(v) || v < 0 || v > 100) bad('Scores are % achieved, between 0 and 100.');
+    run(`INSERT INTO kpi_scores (kpi_id, month, score, note, updated_by) VALUES (?,?,?,?,?) ON CONFLICT(kpi_id, month) DO UPDATE SET score=excluded.score, note=excluded.note, updated_by=excluded.updated_by, updated_at=datetime('now')`, k.id, month, v, str(s.note, 500), user.id); n++;
+  }
+  notify([userForEmployee(empId)], `Your KPI scorecard for ${month} was updated`, `#/employees/${empId}?tab=performance`, 'info');
+  logActivity(user, 'update', 'kpi', empId, `scored ${n} KPIs for ${emp.full_name} (${month})`);
+  return kpiCard(empId, month);
+});
+
 // --- performance reviews ---
 route('GET', '/api/reviews', ({ user }) => q('SELECT r.*, e.full_name, e.photo, u.display_name reviewer FROM reviews r JOIN employees e ON e.id=r.employee_id LEFT JOIN users u ON u.id=r.reviewer_id ORDER BY period DESC, r.id DESC').filter(r => canSeePrivate(user, r.employee_id)));
 route('POST', '/api/reviews', ({ user, body }) => {

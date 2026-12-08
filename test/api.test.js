@@ -150,3 +150,77 @@ test('import permissions, templates and xlsx export', async () => {
   const sal = await lead('/import/run', { method: 'POST', body: { type: 'salary', rows: [{ _row: 2, employee: 'MR001', month: 'Jan 2027', basic: '₹25,000', deductions: '500' }] } });
   assert.equal(sal.data.created, 1);
 });
+
+// Layouts copied from real department trackers (sample values only)
+const csv = (rows) => 'data:text/csv;base64,' + Buffer.from(rows.join('\n')).toString('base64');
+const toRows = (s, map) => s.rows.map((r, i) => { const o = { _row: s.rowNums[i] }; s.headers.forEach((h, j) => { if (map[h]) o[map[h]] = r[j]; }); return o; });
+
+test('daily work log: dates filled down, month rows skipped, in-progress + completed joined', async () => {
+  const lead = await login('hisham');
+  const { data: sheets } = await lead('/import/preview', { method: 'POST', body: { filename: 'Daily Work tracker Marketing - Mubaris.csv', data: csv([
+    'No.,Assigned Date,Assigned Work,Status,Hr,Completion Date,Data/Link,Remarks,,,', ',,,,,,,,,,',
+    '1,01/09/2026,Promo reel shoot,Completed,,,,,,,', ',,Promo reel edit,IN PROGRESS,,,,,,,',
+    ',02/09/2026,Promo reel edit,Completed,,,promo.mp4,,Date,Content,Name', ',,Poster brief,NOT YET COMMENCED,,,,,,Dental,Someone',
+    'OCTOBER,,,,,,,,,,', ',02/10//2026,Festival reel_Completed,Completed,,,fest.mp4,,,,', ',,Long edit,IN PROGRESS,,,,,,,',
+    ',03/10/2026,Long edit,IN PROGRESS,,,,,,,', ',05/10/2026,Long edit,Completed,,05/10/2026,long.mp4,,,,'
+  ]) } });
+  const s = sheets[0];
+  assert.equal(s.detected.type, 'tasks'); assert.equal(s.name, 'Mubaris · work log');
+  assert.equal(s.rows.length, 5, 'five distinct pieces of work');
+  const byTitle = Object.fromEntries(s.rows.map(r => [r[0], r]));
+  assert.equal(byTitle['Promo reel edit'][2], '01/09/2026'); assert.equal(byTitle['Promo reel edit'][4], '02/09/2026'); assert.equal(byTitle['Promo reel edit'][5], 'promo.mp4');
+  assert.equal(byTitle['Long edit'][4], '05/10/2026'); assert.match(byTitle['Long edit'][7], /02\/10, 03\/10, 05\/10/);
+  assert.ok(byTitle['Festival reel'], 'trailing “_Completed” is removed from the title'); assert.equal(byTitle['Festival reel'][2], '02/10/2026');
+  assert.equal(byTitle['Poster brief'][1], 'MUBARIS CK', 'owner taken from the tab name');
+  const rows = toRows(s, { 'Task title': 'title', 'Assigned to': 'assignee', 'Start date': 'start_date', 'Status': 'status', 'Completed on': 'completion_date', 'Output / link': 'links', 'Notes': 'notes' });
+  const r1 = (await lead('/import/run', { method: 'POST', body: { type: 'tasks', rows, source: 'log' } })).data;
+  assert.equal(r1.created, 5); assert.equal(r1.errors.length, 0);
+  const r2 = (await lead('/import/run', { method: 'POST', body: { type: 'tasks', rows, source: 'log' } })).data;
+  assert.equal(r2.created + r2.updated, 0, 're-import changes nothing');
+  const t = (await lead('/tasks')).data.find(x => x.title === 'Long edit');
+  assert.equal(t.status, 'Completed'); assert.equal(t.completion_date, '2026-10-05'); assert.equal(t.start_date, '2026-10-02');
+  assert.equal((await lead('/tasks')).data.find(x => x.title === 'Poster brief').status, 'Not Started');
+});
+
+test('attendance panel grid: one row per person, four columns per day', async () => {
+  const lead = await login('hisham');
+  const day = (d) => `${d}/11/2026,,,,`; const hdr = 'Shift Detais,Current Project,Shift Hour,OT,';
+  const { data: sheets } = await lead('/import/preview', { method: 'POST', body: { filename: 'Tracker - Attandance Pannel.csv', data: csv([
+    'SL NO.,IFO,Name,Core Projects,Total Attendence,Total OT (Hour),' + 'Sunday,,,,Monday,,,,Tuesday,,,,Wednesday,,,,Thursday,,,,Friday,,,',
+    ',,,,,,' + [22, 23, 24, 25, 26, 27].map(day).join(''), ',,,,,,' + hdr.repeat(6),
+    '1,261,Abhinand PP,Marketing,2.5,1,General,Marketing,7,1,Halfday,Marketing,3.5,,Leave,Marketing,0,,General,Marketing,7,,,,,,,,,',
+    'IFO,Name,Core Projects,Total,WFH,OT,Sunday,,,,Monday,,,,Tuesday,,,,Wednesday,,,,Thursday,,,,Friday,,,',
+    ',,,,,,' + [22, 23, 24, 25, 26, 27].map(day).join(''), ',,,,,,' + 'Shift Detais,Shift Hour,WFH,OT,'.repeat(6), ',,,0,0,0,,,,,,,,,,,,,,,,,,,,,,,',
+  ]) } });
+  const s = sheets[0]; assert.equal(s.detected.type, 'attendance');
+  assert.deepEqual(s.rows.map(r => r.slice(0, 3)), [['Abhinand PP', '22/11/2026', 'General'], ['Abhinand PP', '23/11/2026', 'Halfday'], ['Abhinand PP', '24/11/2026', 'Leave'], ['Abhinand PP', '25/11/2026', 'General']]);
+  assert.equal(s.rows[0][3], '7 h worked · OT 1 h');
+  const res = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows: toRows(s, { Employee: 'employee', Date: 'date', Status: 'status', Notes: 'notes' }), source: 'panel' } })).data;
+  assert.equal(res.created, 4); assert.equal(res.errors.length, 0);
+  const abh = (await lead('/bootstrap')).data.employees.find(e => e.full_name === 'ABHINAND');
+  const recs = (await lead(`/employees/${abh.id}/profile`)).data;
+  const att = (await lead(`/attendance?month=2026-11`)).data.employees.find(e => e.id === abh.id).summary;
+  assert.equal(att.present, 2); assert.equal(att.halfDay, 1); assert.equal(att.leave, 1); assert.ok(recs);
+});
+
+test('monthly KPI targets: blocks per person become private scorecards', async () => {
+  const lead = await login('hisham');
+  const { data: sheets } = await lead('/import/preview', { method: 'POST', body: { filename: 'Tracker - Monthly Targets.csv', data: csv([
+    'Abhinand PP,,,Sep,Oct,Nov', ',,,,,', 'KPI,Monthly Target,Weight,,,', 'Social Media Designs,18–20 designs,60%,,80%,', 'Deadline Adherence,98% on time,40%,,100,', 'Total,,100%,,,', ',,,,,',
+    'Ahalya,,,,,', 'KPI,Monthly Target,Weight,,,', 'Articles/Blogs,12-15,100%,,,', 'Total,,100%,,,',
+  ]) } });
+  const s = sheets[0]; assert.equal(s.detected.type, 'kpi');
+  const rows = toRows(s, { Employee: 'employee', KPI: 'kpi', 'Monthly target': 'target', Weight: 'weight', Month: 'month', Score: 'score' });
+  const res = (await lead('/import/run', { method: 'POST', body: { type: 'kpi', rows, source: 'targets' } })).data;
+  assert.equal(res.errors.length, 0); assert.equal(res.created, 3);
+  const year = new Date().getMonth() + 1 >= 9 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+  const abh = (await lead(`/kpis?month=${year}-10`)).data.find(c => c.full_name === 'ABHINAND');
+  assert.equal(abh.items.length, 2); assert.equal(abh.weightTotal, 100); assert.equal(abh.total, 88, '80×60% + 100×40%');
+  // privacy: a member sees only their own scorecard and cannot score
+  const ah = await login('ahalya');
+  const mine = (await ah('/kpis')).data; assert.deepEqual(mine.map(c => c.full_name), ['AHALYA']);
+  assert.equal((await ah('/kpis-scores', { method: 'PUT', body: { employee_id: abh.employee_id, month: '2026-10', scores: [] } })).status, 403);
+  const saved = (await lead('/kpis-scores', { method: 'PUT', body: { employee_id: mine[0].employee_id, month: '2026-12', scores: [{ kpi_id: mine[0].items[0].id, score: 75 }] } })).data;
+  assert.equal(saved.total, 75);
+  assert.equal((await lead('/kpis-scores', { method: 'PUT', body: { employee_id: mine[0].employee_id, month: '2026-12', scores: [{ kpi_id: mine[0].items[0].id, score: 140 }] } })).status, 400);
+});
