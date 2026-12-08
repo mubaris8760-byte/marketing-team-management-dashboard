@@ -53,6 +53,17 @@ Each user must change their password at first sign-in. Employee IDs can be edite
 
 Notifications (the bell) cover assignments, review requests, approvals, revisions, comments, mentions, announcements and feedback.
 
+## Employee snapshot (dashboard)
+
+The dashboard opens with the department overview. Below it, type an employee's **name or Employee ID** (or click their chip) to see one person's figures on a single screen:
+- **Attendance:** attendance days, shifts, OT hours, present, half day, WFH, leave, absent and hours worked.
+- **Targets:** marketing KPI targets, weights and the weighted score.
+- **Tasks:** total, completed, in progress, pending (not started), in review or revision, and overdue.
+- **Work lists:** upcoming deadlines, what they're working on now, and recently completed work.
+- **Projects:** the projects they're part of.
+
+Attendance and targets are shown only to the Lead and to the employee themself. Use the month picker to look at earlier months.
+
 ## Excel & Google Sheets
 
 Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, content calendar, attendance, KPI targets, employees, projects and salary** (salary needs salary permission).

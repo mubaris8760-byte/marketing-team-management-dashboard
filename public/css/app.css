@@ -482,3 +482,41 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .kpi-in.k-amber { border-color: #F5D48A; background: #FFFBF0; } .kpi-in.k-red { border-color: #F5B5B7; background: #FFF5F5; }
 .kpi-grid.g-3 { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); }
 .kpi-table th, .kpi-table td { padding-left: 8px; padding-right: 8px; }
+
+/* =====================================================================
+   DASHBOARD · EMPLOYEE SNAPSHOT
+   ===================================================================== */
+.dash-lookup h2 { color: #fff; }
+.lk-chips { gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.lk-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.08); color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: all .2s var(--ease); }
+.lk-chip:hover { background: rgba(255,255,255,.18); transform: translateY(-1px); }
+.lk-chip.on { background: #fff; color: var(--text); border-color: #fff; }
+.lk-chip .avatar { width: 26px; height: 26px; font-size: 10px; }
+.snapshot { margin-top: 18px; animation: pop .45s var(--ease); }
+.snap-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; background: linear-gradient(120deg, #fff 60%, #EEF0FF); }
+.snap-stats { margin-top: 18px; }
+.snap-stat { padding: 16px; display: flex; flex-direction: column; gap: 2px; position: relative; overflow: hidden; }
+.snap-stat b { font-size: 28px; line-height: 1.1; }
+.snap-stat span { font-size: 12.5px; color: var(--muted); }
+.snap-stat .ss-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); margin-bottom: 8px; }
+.snap-stat.green b { color: var(--success); } .snap-stat.green .ss-ic { background: #E8F7EE; color: var(--success); }
+.snap-stat.blue b { color: var(--primary); } .snap-stat.blue .ss-ic { background: var(--primary-50); color: var(--primary); }
+.snap-stat.amber b { color: var(--warning); } .snap-stat.amber .ss-ic { background: #FFF6E5; color: var(--warning); }
+.snap-stat.violet b { color: var(--violet); } .snap-stat.violet .ss-ic { background: #F3EEFF; color: var(--violet); }
+.snap-stat.red b { color: var(--danger); } .snap-stat.red .ss-ic { background: #FFEDED; color: var(--danger); }
+.att-hero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.att-hero > div { padding: 14px 10px; border-radius: 14px; background: linear-gradient(140deg, #4353FF, #6D79FF); color: #fff; text-align: center; }
+.att-hero > div:nth-child(2) { background: linear-gradient(140deg, #12A150, #3CC47C); }
+.att-hero > div.ot { background: linear-gradient(140deg, #E8590C, #F59E0B); }
+.att-hero b { display: block; font-size: 24px; line-height: 1.1; } .att-hero span { font-size: 11.5px; opacity: .9; }
+.att-mini { gap: 8px; }
+.snap-kpis { display: grid; gap: 10px; max-height: 290px; overflow: auto; padding-right: 4px; }
+.snap-kpi .progress { margin-top: 4px; }
+.progress.thin { height: 5px; }
+.sm-ring { width: 76px; height: 76px; } .sm-ring svg { width: 76px; height: 76px; }
+.snap-row { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--border); cursor: pointer; transition: background .15s; }
+.snap-row:hover { background: var(--surface-2); }
+.snap-proj { display: block; padding: 12px; border: 1px solid var(--border); border-radius: 12px; color: inherit; transition: border-color .2s, transform .2s var(--ease); }
+.snap-proj:hover { border-color: var(--primary); transform: translateY(-2px); }
+@media (max-width: 640px) { .att-hero b { font-size: 19px; } .snap-stat b { font-size: 22px; } }
+#snapshot { scroll-margin-top: 96px; }

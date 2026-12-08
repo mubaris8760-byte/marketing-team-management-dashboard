@@ -194,13 +194,20 @@ test('attendance panel grid: one row per person, four columns per day', async ()
   ]) } });
   const s = sheets[0]; assert.equal(s.detected.type, 'attendance');
   assert.deepEqual(s.rows.map(r => r.slice(0, 3)), [['Abhinand PP', '22/11/2026', 'General'], ['Abhinand PP', '23/11/2026', 'Halfday'], ['Abhinand PP', '24/11/2026', 'Leave'], ['Abhinand PP', '25/11/2026', 'General']]);
-  assert.equal(s.rows[0][3], '7 h worked · OT 1 h');
-  const res = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows: toRows(s, { Employee: 'employee', Date: 'date', Status: 'status', Notes: 'notes' }), source: 'panel' } })).data;
+  assert.equal(s.rows[0][3], 7); assert.equal(s.rows[0][4], 1);
+  const res = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows: toRows(s, { Employee: 'employee', Date: 'date', Status: 'status', 'Hours worked': 'hours', 'OT hours': 'ot_hours', Notes: 'notes' }), source: 'panel' } })).data;
   assert.equal(res.created, 4); assert.equal(res.errors.length, 0);
   const abh = (await lead('/bootstrap')).data.employees.find(e => e.full_name === 'ABHINAND');
   const recs = (await lead(`/employees/${abh.id}/profile`)).data;
   const att = (await lead(`/attendance?month=2026-11`)).data.employees.find(e => e.id === abh.id).summary;
   assert.equal(att.present, 2); assert.equal(att.halfDay, 1); assert.equal(att.leave, 1); assert.ok(recs);
+  assert.equal(att.days, 2.5); assert.equal(att.shifts, 3); assert.equal(att.totalHours, 17.5); assert.equal(att.otHours, 1);
+  // one-screen employee summary used by the dashboard search
+  const snap = (await lead(`/employees/${abh.id}/snapshot?month=2026-11`)).data;
+  assert.equal(snap.month, '2026-11'); assert.equal(snap.attendance.days, 2.5);
+  assert.equal(snap.attendance.otHours, 1); assert.ok(snap.kpi); assert.equal(typeof snap.tasks.inProgress, 'number');
+  const ah = await login('ahalya'); const other = (await ah(`/employees/${abh.id}/snapshot`)).data;
+  assert.equal(other.attendance, undefined, 'attendance stays private'); assert.equal(other.kpi, undefined);
 });
 
 test('monthly KPI targets: blocks per person become private scorecards', async () => {

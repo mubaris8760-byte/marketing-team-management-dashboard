@@ -110,7 +110,8 @@ function taskStats(empId) {
 function attendanceSummary(empId, month) {
   const rows = q('SELECT * FROM attendance WHERE employee_id=? AND substr(date,1,7)=? ORDER BY date', empId, month);
   const c = (s) => rows.filter(r => r.status === s).length;
-  const hours = rows.reduce((a, r) => a + workHours(r), 0);
+  const hours = rows.reduce((a, r) => a + (r.hours != null ? r.hours : workHours(r)), 0);
+  const ot = rows.reduce((a, r) => a + (r.ot_hours || 0), 0);
   const present = c('Present') + c('Work From Home') + c('Half Day') * 0.5;
   const marked = rows.length;
   const year = month.slice(0, 4);
@@ -118,7 +119,8 @@ function attendanceSummary(empId, month) {
   const allot = one('SELECT leave_allotment FROM employees WHERE id=?', empId)?.leave_allotment;
   return {
     month, records: rows, present: c('Present'), absent: c('Absent'), halfDay: c('Half Day'), wfh: c('Work From Home'), leave: c('Leave'),
-    late: rows.filter(r => r.late).length, totalHours: Math.round(hours * 10) / 10, marked,
+    late: rows.filter(r => r.late).length, totalHours: Math.round(hours * 10) / 10, otHours: Math.round(ot * 10) / 10, marked,
+    days: present, shifts: rows.filter(r => r.status !== 'Absent' && r.status !== 'Leave').length,
     percentage: marked ? Math.round(present / marked * 100) : null,
     leaveTakenYear: leavesYear, leaveAllotment: allot, leaveBalance: allot == null ? null : allot - leavesYear,
   };
@@ -322,6 +324,42 @@ route('GET', '/api/employees/:id/profile', ({ user, params, query }) => {
   }
   return out;
 });
+// One-screen summary of a single employee for the dashboard search
+route('GET', '/api/employees/:id/snapshot', ({ user, params, query }) => {
+  const id = Number(params.id); const e = one('SELECT * FROM employees WHERE id=?', id) || notFound('No employee found. Please check the name or Employee ID.');
+  const priv = canSeePrivate(user, id); const t = today();
+  // month: chosen, else this month, else the latest month that has attendance
+  let month = MONTH_RE.test(query.month || '') ? query.month : null;
+  const attMonths = q('SELECT DISTINCT substr(date,1,7) m FROM attendance WHERE employee_id=? ORDER BY m DESC', id).map(r => r.m);
+  if (!month) month = attMonths.includes(t.slice(0, 7)) || !attMonths.length ? t.slice(0, 7) : attMonths[0];
+  const tasks = q('SELECT t.id, t.title, t.status, t.priority, t.start_date, t.due_date, t.completion_date, t.progress, p.name project_name FROM tasks t LEFT JOIN projects p ON p.id=t.project_id WHERE t.assignee_id=?', id);
+  const by = (s) => tasks.filter(x => x.status === s);
+  const open = tasks.filter(x => x.status !== 'Completed');
+  const pick = (r) => ({ id: r.id, title: r.title, status: r.status, priority: r.priority, due_date: r.due_date, start_date: r.start_date, completion_date: r.completion_date, project_name: r.project_name, progress: r.progress });
+  const projects = q('SELECT id, name, status, progress, deadline, members FROM projects ORDER BY deadline').filter(p => JSON.parse(p.members || '[]').includes(id)).map(({ members, ...p }) => p);
+  const out = {
+    employee: shapeEmployee(e, user), access: { private: priv, lead: isLead(user), self: user.employee_id === id }, month,
+    tasks: {
+      total: tasks.length, completed: by('Completed').length, inProgress: by('In Progress').length, notStarted: by('Not Started').length,
+      review: by('Pending Review').length, revision: by('Revision Required').length, pending: open.length,
+      overdue: open.filter(x => x.due_date && x.due_date < t).length,
+      completedThisMonth: tasks.filter(x => x.status === 'Completed' && (x.completion_date || '').startsWith(month)).length,
+      onTimeRate: taskStats(id).onTimeRate,
+      deadlines: open.filter(x => x.due_date).sort((a, b) => a.due_date.localeCompare(b.due_date)).slice(0, 6).map(pick),
+      working: open.filter(x => ['In Progress', 'Pending Review', 'Revision Required'].includes(x.status)).sort((a, b) => (b.start_date || '').localeCompare(a.start_date || '')).slice(0, 6).map(pick),
+      notStartedList: by('Not Started').slice(0, 6).map(pick),
+      recent: by('Completed').sort((a, b) => (b.completion_date || '').localeCompare(a.completion_date || '')).slice(0, 6).map(pick),
+    },
+    projects: { total: projects.length, active: projects.filter(p => !['Completed', 'Cancelled'].includes(p.status)).length, completed: projects.filter(p => p.status === 'Completed').length, list: projects.slice(0, 6) },
+    content: { published: one("SELECT COUNT(*) c FROM content WHERE assignee_id=? AND stage='Published'", id).c, inPipeline: one("SELECT COUNT(*) c FROM content WHERE assignee_id=? AND stage NOT IN ('Published')", id).c },
+  };
+  if (priv) {
+    const a = attendanceSummary(id, month); delete a.records;
+    out.attendance = { ...a, months: attMonths.slice(0, 12) };
+    out.kpi = kpiCard(id, month);
+  }
+  return out;
+});
 function monthlyReport(empId, months) {
   const out = []; const d = new Date(); d.setDate(1);
   for (let i = months - 1; i >= 0; i--) {
@@ -423,9 +461,10 @@ route('PUT', '/api/attendance', ({ user, body }) => {
   const status = oneOf(body.status, ENUMS.attendance, 'Status') || bad('Status is required.');
   const ci = time(body.check_in, 'Check-in'); const co = time(body.check_out, 'Check-out');
   if (ci && co && co < ci) bad('Check-out must be after check-in.');
-  run(`INSERT INTO attendance (employee_id, date, status, check_in, check_out, late, notes, updated_by) VALUES (?,?,?,?,?,?,?,?)
-       ON CONFLICT(employee_id, date) DO UPDATE SET status=excluded.status, check_in=excluded.check_in, check_out=excluded.check_out, late=excluded.late, notes=excluded.notes, updated_by=excluded.updated_by, updated_at=datetime('now')`,
-    empId, d, status, ci, co, isLate(ci), str(body.notes, 500), user.id);
+  const hrs = (v, f) => { if (v == null || v === '') return null; const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 24) bad(`${f} must be between 0 and 24.`); return Math.round(n * 100) / 100; };
+  run(`INSERT INTO attendance (employee_id, date, status, check_in, check_out, late, notes, hours, ot_hours, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(employee_id, date) DO UPDATE SET status=excluded.status, check_in=excluded.check_in, check_out=excluded.check_out, late=excluded.late, notes=excluded.notes, hours=excluded.hours, ot_hours=excluded.ot_hours, updated_by=excluded.updated_by, updated_at=datetime('now')`,
+    empId, d, status, ci, co, isLate(ci), str(body.notes, 500), hrs(body.hours, 'Hours worked'), hrs(body.ot_hours, 'OT hours'), user.id);
   logActivity(user, 'update', 'attendance', empId, `marked attendance (${status}) for ${one('SELECT full_name FROM employees WHERE id=?', empId).full_name} on ${d}`);
   return { ok: true };
 });

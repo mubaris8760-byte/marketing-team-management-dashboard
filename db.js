@@ -195,6 +195,10 @@ CREATE INDEX IF NOT EXISTS idx_tasks_assignee ON tasks(assignee_id);
 CREATE INDEX IF NOT EXISTS idx_att_emp ON attendance(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_comments ON comments(entity_type, entity_id);
 `);
+// upgrades for data folders created by earlier versions
+for (const [table, col, type] of [['attendance', 'hours', 'REAL'], ['attendance', 'ot_hours', 'REAL']]) {
+  if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
+}
 
 function hashPassword(password, salt = crypto.randomBytes(16).toString('hex')) {
   const hash = crypto.scryptSync(password, salt, 64).toString('hex');

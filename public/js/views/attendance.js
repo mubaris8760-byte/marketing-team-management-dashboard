@@ -17,6 +17,7 @@ export function summaryStats(s) {
     <div class="stat-mini"><b style="color:var(--violet)">${s.leave}</b><span>Leave</span></div>
     <div class="stat-mini amber"><b>${s.late}</b><span>Late arrivals</span></div>
     <div class="stat-mini"><b>${s.totalHours}</b><span>Hours worked</span></div>
+    <div class="stat-mini"><b style="color:#E8590C">${s.otHours ?? 0}</b><span>OT hours</span></div>
     <div class="stat-mini"><b>${s.leaveBalance == null ? '—' : s.leaveBalance}</b><span>Leave balance${s.leaveAllotment == null ? ' (set allotment)' : ` of ${s.leaveAllotment}`}</span></div>
   </div>`;
 }
@@ -45,6 +46,7 @@ export function openAttendanceForm(empId, date, rec, onSaved) {
     fields: [
       { name: 'status', label: 'Status', type: 'select', options: store.enums.attendance.map(s => [s, s]), empty: false, full: true },
       { name: 'check_in', label: 'Check-in time', type: 'time' }, { name: 'check_out', label: 'Check-out time', type: 'time' },
+      { name: 'hours', label: 'Hours worked', type: 'number', placeholder: 'e.g. 7', hint: 'Leave blank to use check-in/out' }, { name: 'ot_hours', label: 'OT hours', type: 'number', placeholder: 'e.g. 1.5' },
       { name: 'notes', label: 'Notes', full: true },
     ],
     extra: rec ? `<div class="full"><button type="button" class="btn sm danger" id="clr">${icon('trash')} Clear this day</button></div>` : '',
