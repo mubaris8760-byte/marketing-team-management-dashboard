@@ -193,15 +193,19 @@ test('attendance panel grid: one row per person, four columns per day', async ()
     ',,,,,,' + [22, 23, 24, 25, 26, 27].map(day).join(''), ',,,,,,' + 'Shift Detais,Shift Hour,WFH,OT,'.repeat(6), ',,,0,0,0,,,,,,,,,,,,,,,,,,,,,,,',
   ]) } });
   const s = sheets[0]; assert.equal(s.detected.type, 'attendance');
-  assert.deepEqual(s.rows.map(r => r.slice(0, 3)), [['Abhinand PP', '22/11/2026', 'General'], ['Abhinand PP', '23/11/2026', 'Halfday'], ['Abhinand PP', '24/11/2026', 'Leave'], ['Abhinand PP', '25/11/2026', 'General']]);
-  assert.equal(s.rows[0][3], 7); assert.equal(s.rows[0][4], 1);
-  const res = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows: toRows(s, { Employee: 'employee', Date: 'date', Status: 'status', 'Hours worked': 'hours', 'OT hours': 'ot_hours', Notes: 'notes' }), source: 'panel' } })).data;
+  assert.deepEqual(s.rows.map(r => [r[0], r[1], r[3] || r[2]]), [['Abhinand PP', '22/11/2026', 'General'], ['Abhinand PP', '23/11/2026', 'Halfday'], ['Abhinand PP', '24/11/2026', 'Leave'], ['Abhinand PP', '25/11/2026', 'General']]);
+  assert.equal(s.rows[0][3], 'General'); assert.equal(s.rows[0][4], 7); assert.equal(s.rows[0][5], 1);
+  const rows = toRows(s, { Employee: 'employee', Date: 'date', Status: 'status', Shift: 'shift', 'Shift hours': 'hours', 'OT hours': 'ot_hours', 'Client hours': 'client_hours', 'Internal hours': 'internal_hours', Notes: 'notes' });
+  const res = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows, source: 'panel' } })).data;
+  const again = (await lead('/import/run', { method: 'POST', body: { type: 'attendance', rows, source: 'panel' } })).data;
+  assert.equal(again.created + again.updated, 0, 're-import is stable');
   assert.equal(res.created, 4); assert.equal(res.errors.length, 0);
   const abh = (await lead('/bootstrap')).data.employees.find(e => e.full_name === 'ABHINAND');
   const recs = (await lead(`/employees/${abh.id}/profile`)).data;
   const att = (await lead(`/attendance?month=2026-11`)).data.employees.find(e => e.id === abh.id).summary;
   assert.equal(att.present, 2); assert.equal(att.halfDay, 1); assert.equal(att.leave, 1); assert.ok(recs);
   assert.equal(att.days, 2.5); assert.equal(att.shifts, 3); assert.equal(att.totalHours, 17.5); assert.equal(att.otHours, 1);
+  assert.equal(att.shiftTypes.General, 2); assert.equal(att.shiftTypes['Half Day'], 1);
   // one-screen employee summary used by the dashboard search
   const snap = (await lead(`/employees/${abh.id}/snapshot?month=2026-11`)).data;
   assert.equal(snap.month, '2026-11'); assert.equal(snap.attendance.days, 2.5);
@@ -230,4 +234,32 @@ test('monthly KPI targets: blocks per person become private scorecards', async (
   const saved = (await lead('/kpis-scores', { method: 'PUT', body: { employee_id: mine[0].employee_id, month: '2026-12', scores: [{ kpi_id: mine[0].items[0].id, score: 75 }] } })).data;
   assert.equal(saved.total, 75);
   assert.equal((await lead('/kpis-scores', { method: 'PUT', body: { employee_id: mine[0].employee_id, month: '2026-12', scores: [{ kpi_id: mine[0].items[0].id, score: 140 }] } })).status, 400);
+});
+
+test('daily work log: members log their own work with folder and Drive link; hours split client / internal', async () => {
+  const lead = await login('hisham'); const mub = await login('mubaris'); const ah = await login('ahalya');
+  const me = (await mub('/me')).data; const empId = me.employee_id;
+  const add = (body, who = mub) => who('/worklogs', { method: 'POST', body });
+  assert.equal((await add({ date: '2026-12-01', description: 'Dental reel edit', client: 'Dental clinic', hour_type: 'Client', hours: 4, status: 'Completed', submitted: true, output: 'dental.mp4', folder: 'Marketing/Reels/Dec', drive_link: 'https://drive.google.com/drive/folders/abc' })).status, 200);
+  assert.equal((await add({ date: '2026-12-01', description: 'Team meeting', hour_type: 'Internal', hours: 1.5 })).status, 200);
+  assert.equal((await add({ date: '2026-12-01', description: 'x', drive_link: 'not a link' })).status, 400);
+  // the Lead marks the shift: Evening, 8 h, 1 h OT
+  assert.equal((await lead('/attendance', { method: 'PUT', body: { employee_id: empId, date: '2026-12-01', status: 'Present', shift: 'Evening', hours: 8, ot_hours: 1 } })).status, 200);
+  const w = (await mub('/worklogs?month=2026-12')).data;
+  const day = w.days.find(d => d.date === '2026-12-01');
+  assert.equal(day.attendance.shift, 'Evening'); assert.deepEqual(day.hours, { client: 4, internal: 1.5, ot: 1, shift: 8 });
+  assert.equal(w.summary.clientHours, 4); assert.equal(w.summary.internalHours, 1.5); assert.equal(w.summary.shiftTypes.Evening, 1); assert.equal(w.summary.submitted, 1);
+  assert.equal(day.logs[0].drive_link, 'https://drive.google.com/drive/folders/abc');
+  // privacy: another member cannot read or edit it; Lead can
+  assert.equal((await ah(`/worklogs?employee_id=${empId}`)).status, 403);
+  assert.equal((await ah(`/worklogs/${day.logs[0].id}`, { method: 'PUT', body: { description: 'hack' } })).status, 403);
+  assert.equal((await lead(`/worklogs?employee_id=${empId}&month=2026-12`)).data.days[0].logs.length, 2);
+  // a member cannot log work for someone else
+  const ahId = (await ah('/me')).data.employee_id;
+  await add({ employee_id: ahId, date: '2026-12-02', description: 'sneaky' });
+  assert.ok(!(await ah('/worklogs?month=2026-12')).data.days.flatMap(d => d.logs).some(l => l.description === 'sneaky'));
+  assert.ok((await mub('/worklogs?month=2026-12')).data.days.flatMap(d => d.logs).some(l => l.description === 'sneaky'), 'saved under their own name instead');
+  // Half Day shift turns a Present mark into Half Day
+  await lead('/attendance', { method: 'PUT', body: { employee_id: ahId, date: '2026-12-03', status: 'Present', shift: 'Half Day' } });
+  assert.equal((await ah('/worklogs?month=2026-12')).data.days.find(d => d.date === '2026-12-03').attendance.status, 'Half Day');
 });

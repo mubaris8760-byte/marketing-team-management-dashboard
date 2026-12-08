@@ -18,11 +18,15 @@ export function summaryStats(s) {
     <div class="stat-mini amber"><b>${s.late}</b><span>Late arrivals</span></div>
     <div class="stat-mini"><b>${s.totalHours}</b><span>Hours worked</span></div>
     <div class="stat-mini"><b style="color:#E8590C">${s.otHours ?? 0}</b><span>OT hours</span></div>
+    <div class="stat-mini"><b style="color:#4353FF">${s.clientHours ?? 0}</b><span>Client hours</span></div>
+    <div class="stat-mini"><b style="color:#7C3AED">${s.internalHours ?? 0}</b><span>Internal hours</span></div>
+    <div class="stat-mini"><b>${s.shifts ?? 0}</b><span>Total shifts</span></div>
     <div class="stat-mini"><b>${s.leaveBalance == null ? '—' : s.leaveBalance}</b><span>Leave balance${s.leaveAllotment == null ? ' (set allotment)' : ` of ${s.leaveAllotment}`}</span></div>
   </div>`;
 }
 
 // Monthly attendance calendar for one employee
+const SHIFT_DOT = { General: '#4353FF', Morning: '#D97706', Evening: '#7C3AED', Night: '#1E2A5A', 'Half Day': '#E8590C' };
 export function attendanceCalendar(el, { empId, summary, month, editable, onChange }) {
   const [y, m] = month.split('-').map(Number); const first = new Date(y, m - 1, 1); const days = new Date(y, m, 0).getDate();
   const offset = (first.getDay() + 6) % 7; const byDate = Object.fromEntries(summary.records.map(r => [r.date, r])); const t = todayISO();
@@ -32,7 +36,7 @@ export function attendanceCalendar(el, { empId, summary, month, editable, onChan
     const ds = iso(new Date(y, m - 1, d)); const r = byDate[ds]; const c = r ? ATT_COLOR[r.status] : null;
     cells += `<div class="day ${ds === t ? 'today' : ''}" data-date="${ds}" title="${r ? esc(r.status) : 'Not marked'}" style="${editable ? '' : 'cursor:default'}">
       <div class="dnum"><span>${d}</span>${r?.late ? '<span class="tiny" style="color:var(--warning)">Late</span>' : ''}</div>
-      ${r ? `${r.check_in ? `<div class="tm">${esc(r.check_in)}–${esc(r.check_out || '…')}</div>` : ''}<div class="st" style="background:${c}1F;color:${c}">${ATT_SHORT[r.status]}</div>` : ''}</div>`;
+      ${r ? `${r.check_in ? `<div class="tm">${esc(r.check_in)}–${esc(r.check_out || '…')}</div>` : r.hours != null ? `<div class="tm">${r.hours} h${r.ot_hours ? ` · OT ${r.ot_hours}` : ''}</div>` : ''}${r.shift ? `<div class="tm" style="color:${SHIFT_DOT[r.shift] || 'inherit'};font-weight:600">● ${esc(r.shift)}</div>` : ''}<div class="st" style="background:${c}1F;color:${c}">${ATT_SHORT[r.status]}</div>` : ''}</div>`;
   }
   el.innerHTML = `<div class="cal att-cal">${cells}</div><div style="margin-top:12px">${legend(Object.entries(ATT_COLOR))}</div>`;
   if (editable) qsa('[data-date]', el).forEach(c => c.onclick = () => openAttendanceForm(empId, c.dataset.date, byDate[c.dataset.date], onChange));
@@ -42,11 +46,13 @@ export function openAttendanceForm(empId, date, rec, onSaved) {
   const e = store.emp(empId);
   formModal({
     title: `Attendance · ${e?.full_name || ''}`, subtitle: fmtDate(date), size: 'narrow', submit: 'Save',
-    values: rec || { status: 'Present', check_in: store.settings.work_start || '09:30', check_out: '18:30' },
+    values: rec || { status: 'Present', shift: 'General', check_in: store.settings.work_start || '09:30', check_out: '18:30' },
     fields: [
-      { name: 'status', label: 'Status', type: 'select', options: store.enums.attendance.map(s => [s, s]), empty: false, full: true },
+      { name: 'status', label: 'Status', type: 'select', options: store.enums.attendance.map(s => [s, s]), empty: false },
+      { name: 'shift', label: 'Shift', type: 'select', options: store.enums.shift.map(s => [s, s]), empty: '— Select shift —' },
       { name: 'check_in', label: 'Check-in time', type: 'time' }, { name: 'check_out', label: 'Check-out time', type: 'time' },
-      { name: 'hours', label: 'Hours worked', type: 'number', placeholder: 'e.g. 7', hint: 'Leave blank to use check-in/out' }, { name: 'ot_hours', label: 'OT hours', type: 'number', placeholder: 'e.g. 1.5' },
+      { name: 'hours', label: 'Shift hours', type: 'number', step: '0.25', placeholder: 'e.g. 7', hint: 'Blank = from check-in/out' }, { name: 'ot_hours', label: 'OT hours', type: 'number', step: '0.25', placeholder: 'e.g. 1.5' },
+      { name: 'client_hours', label: 'Client hours', type: 'number', step: '0.25', placeholder: 'e.g. 5', hint: 'Blank = total of the day’s client work entries' }, { name: 'internal_hours', label: 'Internal hours', type: 'number', step: '0.25', placeholder: 'e.g. 2', hint: 'Blank = total of internal work entries' },
       { name: 'notes', label: 'Notes', full: true },
     ],
     extra: rec ? `<div class="full"><button type="button" class="btn sm danger" id="clr">${icon('trash')} Clear this day</button></div>` : '',
@@ -90,7 +96,7 @@ export default async function ({ el, store, query, route }) {
     qs('#bulk', el) && (qs('#bulk', el).onclick = async () => { await api('/attendance/bulk', { method: 'POST', body: { date: today, status: 'Present' } }).catch(fail); toast('Unmarked employees set to Present'); draw(); });
     qs('#xls', el).onclick = () => exportExcel(`attendance-${month}`, [
       { name: 'Summary', header: ['Employee ID', 'Employee', 'Attendance %', 'Present', 'WFH', 'Half day', 'Absent', 'Leave', 'Late', 'Hours', 'Leave balance'], rows: data.employees.map(e => { const s = e.summary; return [e.emp_code, e.full_name, s.percentage ?? '', s.present, s.wfh, s.halfDay, s.absent, s.leave, s.late, s.totalHours, s.leaveBalance ?? '']; }) },
-      { name: 'Daily records', header: ['Employee', 'Date', 'Status', 'Check-in', 'Check-out', 'Late', 'Notes'], rows: data.employees.flatMap(e => e.summary.records.map(r => [e.full_name, r.date, r.status, r.check_in || '', r.check_out || '', r.late ? 'Yes' : 'No', r.notes || ''])) },
+      { name: 'Daily records', header: ['Employee', 'Date', 'Status', 'Shift', 'Check-in', 'Check-out', 'Shift hours', 'OT hours', 'Client hours', 'Internal hours', 'Late', 'Notes'], rows: data.employees.flatMap(e => e.summary.records.map(r => [e.full_name, r.date, r.status, r.shift || '', r.check_in || '', r.check_out || '', r.hours ?? '', r.ot_hours ?? '', r.client_hours ?? '', r.internal_hours ?? '', r.late ? 'Yes' : 'No', r.notes || ''])) },
     ]);
     qs('#pdf', el).onclick = () => printPDF(`Attendance report – ${fmtMonth(month)}`);
   }

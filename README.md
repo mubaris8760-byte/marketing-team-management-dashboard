@@ -37,32 +37,38 @@ Each user must change their password at first sign-in. Employee IDs can be edite
 
    The Lead can register employees, with an optional login.
 3. **Individual profile** (`#/employees/:id`) has 10 tabs: Personal details, Attendance (calendar), Salary & Payroll, Performance, Promotion history (timeline), Employee grade, Assigned tasks, Project history, Monthly reports, Notes & feedback. It also supports photo upload and print-to-PDF.
-4. **Task Management**: Kanban board (drag and drop) or a sortable list, with search and filters (member, status, priority, project, activity, deadline). Tasks have comments, deliverable uploads, reference links, notes, progress and a per-task activity history.
+4. **Daily Work Log** (`#/worklog`): one card per day showing the shift (General, Morning, Evening, Night or Half Day), attendance and every work entry.
+   * Each entry records what was done, client or internal hours, status, a **Submitted** tick, the output file, the folder it was saved in and the folder's **Google Drive link** (opens with *Open Drive folder*).
+   * The page has tiles for total shifts, shift hours, client hours, internal hours, OT hours, work entries and submitted items. It also has a daily stacked chart (client, internal, OT and shift line), an hours-split donut and a shift-mix bar.
+   * Members log their own work. The Lead can see everyone, log for anyone and set the shift and hours for a day (clock button).
+   * Import with Excel & Sheets, type *Daily work log* (the work-tracker sheet's "· daily entries" tab).
+5. **Task Management**: Kanban board (drag and drop) or a sortable list, with search and filters (member, status, priority, project, activity, deadline). Tasks have comments, deliverable uploads, reference links, notes, progress and a per-task activity history.
    * Statuses: Not Started → In Progress → Pending Review → Revision Required → Completed.
    * Members request review. Only the Lead approves or asks for a revision.
-5. **Projects**: owner, members, dates, optional budget, automatic or manual progress, status, notes, related tasks, campaign content, files and discussion.
-6. **Marketing Activities**: 15 built-in categories plus custom ones. Shows the default focus per designation (writer, designer, editor) without restricting cross-functional assignment.
-7. **Content Calendar**: day, week and month views, colour-coded by stage. The workflow is Idea → Planning → Production → Review → **Approved (Lead only)** → Scheduled → Published. Items hold caption, script, references and files.
-8. **Attendance**: Present, Absent, Half Day, WFH and Leave, with check-in and check-out times. Hours worked and late arrivals (from the configurable start time and grace period) are calculated automatically. Includes a monthly calendar, percentages, leave balance and Excel/PDF export.
-9. **Performance**: tasks completed and pending, on-time rate, content published, project contributions, revisions, productivity and attendance. Shows monthly and quarterly comparisons. The Lead writes constructive reviews (strengths, development areas, goals) and employees acknowledge and respond.
-10. **Salary & Payroll**: basic + allowances + incentives − deductions = net, payment status and date, revision history and a salary audit log.
-11. **Promotion & Grades**: promotion timeline (previous and new designation and grade, date, salary revision, remarks, notes), grade change history and a configurable grade scale.
-12. **Reports & Analytics**: interactive SVG charts covering individual and department productivity, weekly, monthly and quarterly trends, task distribution, workload, publishing by platform, campaign performance, categories and attendance. Exports to Excel (multi-sheet) and PDF (print).
-13. **Team Communication**: discussion channels (general plus one per project, with @mentions), announcements, daily work updates (done, next, blockers), shared deadlines and a searchable activity log.
-14. **Settings**: department settings, the permission matrix, user accounts (password reset), backups and demo-data removal.
+6. **Projects**: owner, members, dates, optional budget, automatic or manual progress, status, notes, related tasks, campaign content, files and discussion.
+7. **Marketing Activities**: 15 built-in categories plus custom ones. Shows the default focus per designation (writer, designer, editor) without restricting cross-functional assignment.
+8. **Content Calendar**: day, week and month views, colour-coded by stage. The workflow is Idea → Planning → Production → Review → **Approved (Lead only)** → Scheduled → Published. Items hold caption, script, references and files.
+9. **Attendance**: Present, Absent, Half Day, WFH and Leave, with check-in and check-out times. Hours worked and late arrivals (from the configurable start time and grace period) are calculated automatically. Each day can also record the **shift type**, shift hours, **OT hours**, **client hours** and **internal hours**. If client and internal hours are left blank, they are summed from that day's work-log entries. Includes a monthly calendar, percentages, leave balance and Excel/PDF export.
+10. **Performance**: tasks completed and pending, on-time rate, content published, project contributions, revisions, productivity and attendance. Shows monthly and quarterly comparisons. The Lead writes constructive reviews (strengths, development areas, goals) and employees acknowledge and respond.
+11. **Salary & Payroll**: basic + allowances + incentives − deductions = net, payment status and date, revision history and a salary audit log.
+12. **Promotion & Grades**: promotion timeline (previous and new designation and grade, date, salary revision, remarks, notes), grade change history and a configurable grade scale.
+13. **Reports & Analytics**: interactive SVG charts covering individual and department productivity, weekly, monthly and quarterly trends, task distribution, workload, publishing by platform, campaign performance, categories and attendance. Exports to Excel (multi-sheet) and PDF (print).
+14. **Team Communication**: discussion channels (general plus one per project, with @mentions), announcements, daily work updates (done, next, blockers), shared deadlines and a searchable activity log.
+15. **Settings**: department settings, the permission matrix, user accounts (password reset), backups and demo-data removal.
 
 Notifications (the bell) cover assignments, review requests, approvals, revisions, comments, mentions, announcements and feedback.
 
 ## Employee snapshot (dashboard)
 
 The dashboard opens with the department overview. Below it, type an employee's **name or Employee ID** (or click their chip) to see one person's figures on a single screen:
-- **Attendance:** attendance days, shifts, OT hours, present, half day, WFH, leave, absent and hours worked.
+- **Attendance:** total shifts, shift hours, OT hours, client hours, internal hours, the shift-type mix, attendance days, present, half day, WFH, leave, absent and hours worked.
 - **Targets:** marketing KPI targets, weights and the weighted score.
 - **Tasks:** total, completed, in progress, pending (not started), in review or revision, and overdue.
 - **Work lists:** upcoming deadlines, what they're working on now, and recently completed work.
 - **Projects:** the projects they're part of.
+- **Daily work log:** the latest entries, with submitted status, folder and Drive link.
 
-Attendance and targets are shown only to the Lead and to the employee themself. Use the month picker to look at earlier months.
+Attendance, targets and the work log are shown only to the Lead and to the employee themself. Use the month picker to look at earlier months.
 
 ## Excel & Google Sheets
 

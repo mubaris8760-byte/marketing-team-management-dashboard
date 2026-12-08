@@ -172,6 +172,22 @@ CREATE TABLE IF NOT EXISTS audit_log (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS settings ( key TEXT PRIMARY KEY, value TEXT );
+CREATE TABLE IF NOT EXISTS work_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  description TEXT NOT NULL,
+  client TEXT,
+  hour_type TEXT DEFAULT 'Internal' CHECK (hour_type IN ('Client','Internal')),
+  hours REAL,
+  status TEXT DEFAULT 'Completed' CHECK (status IN ('Not Started','In Progress','Completed','On Hold')),
+  submitted INTEGER DEFAULT 0,
+  output TEXT, folder TEXT, drive_link TEXT,
+  task_id INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+  notes TEXT,
+  created_by INTEGER REFERENCES users(id), created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_worklogs ON work_logs(employee_id, date);
 CREATE TABLE IF NOT EXISTS kpis (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
@@ -196,7 +212,7 @@ CREATE INDEX IF NOT EXISTS idx_att_emp ON attendance(employee_id, date);
 CREATE INDEX IF NOT EXISTS idx_comments ON comments(entity_type, entity_id);
 `);
 // upgrades for data folders created by earlier versions
-for (const [table, col, type] of [['attendance', 'hours', 'REAL'], ['attendance', 'ot_hours', 'REAL']]) {
+for (const [table, col, type] of [['attendance', 'hours', 'REAL'], ['attendance', 'ot_hours', 'REAL'], ['attendance', 'shift', 'TEXT'], ['attendance', 'client_hours', 'REAL'], ['attendance', 'internal_hours', 'REAL']]) {
   if (!db.prepare(`PRAGMA table_info(${table})`).all().some(c => c.name === col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} ${type}`);
 }
 

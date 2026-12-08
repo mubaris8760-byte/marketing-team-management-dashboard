@@ -32,6 +32,9 @@ const ENUMS = {
   priority: ['High', 'Medium', 'Low'],
   taskStatus: ['Not Started', 'In Progress', 'Pending Review', 'Revision Required', 'Completed'],
   attendance: ['Present', 'Absent', 'Half Day', 'Work From Home', 'Leave'],
+  shift: ['General', 'Morning', 'Evening', 'Night', 'Half Day'],
+  workStatus: ['Not Started', 'In Progress', 'Completed', 'On Hold'],
+  hourType: ['Client', 'Internal'],
   stage: ['Idea', 'Planning', 'Production', 'Review', 'Approved', 'Scheduled', 'Published'],
   projectStatus: ['Planning', 'In Progress', 'On Hold', 'Completed', 'Cancelled'],
   payment: ['Pending', 'Processing', 'Paid', 'On Hold'],
@@ -112,6 +115,7 @@ function attendanceSummary(empId, month) {
   const c = (s) => rows.filter(r => r.status === s).length;
   const hours = rows.reduce((a, r) => a + (r.hours != null ? r.hours : workHours(r)), 0);
   const ot = rows.reduce((a, r) => a + (r.ot_hours || 0), 0);
+  const hb = hoursBreakdown(empId, month, rows);
   const present = c('Present') + c('Work From Home') + c('Half Day') * 0.5;
   const marked = rows.length;
   const year = month.slice(0, 4);
@@ -121,9 +125,30 @@ function attendanceSummary(empId, month) {
     month, records: rows, present: c('Present'), absent: c('Absent'), halfDay: c('Half Day'), wfh: c('Work From Home'), leave: c('Leave'),
     late: rows.filter(r => r.late).length, totalHours: Math.round(hours * 10) / 10, otHours: Math.round(ot * 10) / 10, marked,
     days: present, shifts: rows.filter(r => r.status !== 'Absent' && r.status !== 'Leave').length,
+    shiftTypes: hb.shiftTypes, clientHours: hb.client, internalHours: hb.internal, workEntries: hb.entries, submitted: hb.submitted,
     percentage: marked ? Math.round(present / marked * 100) : null,
     leaveTakenYear: leavesYear, leaveAllotment: allot, leaveBalance: allot == null ? null : allot - leavesYear,
   };
+}
+// Client / internal hours for a day come from the attendance record if entered there, otherwise from that day's work-log entries
+function dayHours(att, logs) {
+  const sum = (t) => logs.filter(l => l.hour_type === t).reduce((a, l) => a + (l.hours || 0), 0);
+  const client = att?.client_hours != null ? att.client_hours : sum('Client');
+  const internal = att?.internal_hours != null ? att.internal_hours : sum('Internal');
+  const shiftH = att ? (att.hours != null ? att.hours : workHours(att) || (client + internal) || 0) : 0;
+  return { client, internal, ot: att?.ot_hours || 0, shift: shiftH };
+}
+function hoursBreakdown(empId, month, attRows) {
+  attRows = attRows || q('SELECT * FROM attendance WHERE employee_id=? AND substr(date,1,7)=?', empId, month);
+  const logs = q('SELECT date, hours, hour_type, submitted FROM work_logs WHERE employee_id=? AND substr(date,1,7)=?', empId, month);
+  const dates = [...new Set([...attRows.map(r => r.date), ...logs.map(l => l.date)])];
+  let client = 0, internal = 0;
+  for (const d of dates) { const h = dayHours(attRows.find(r => r.date === d), logs.filter(l => l.date === d)); client += h.client; internal += h.internal; }
+  const shiftTypes = Object.fromEntries(ENUMS.shift.map(s => [s, 0])); let notSet = 0;
+  attRows.filter(r => !['Absent', 'Leave'].includes(r.status)).forEach(r => { const s = r.shift || (r.status === 'Half Day' ? 'Half Day' : null); if (s) shiftTypes[s]++; else notSet++; });
+  if (notSet) shiftTypes['Not set'] = notSet;
+  const r1 = (n) => Math.round(n * 10) / 10;
+  return { client: r1(client), internal: r1(internal), shiftTypes, entries: logs.length, submitted: logs.filter(l => l.submitted).length };
 }
 function workHours(r) {
   if (!r.check_in || !r.check_out) return 0;
@@ -357,6 +382,7 @@ route('GET', '/api/employees/:id/snapshot', ({ user, params, query }) => {
     const a = attendanceSummary(id, month); delete a.records;
     out.attendance = { ...a, months: attMonths.slice(0, 12) };
     out.kpi = kpiCard(id, month);
+    out.worklog = q('SELECT id, date, description, client, hour_type, hours, status, submitted, output, folder, drive_link FROM work_logs WHERE employee_id=? ORDER BY date DESC, id DESC LIMIT 8', id);
   }
   return out;
 });
@@ -461,11 +487,14 @@ route('PUT', '/api/attendance', ({ user, body }) => {
   const status = oneOf(body.status, ENUMS.attendance, 'Status') || bad('Status is required.');
   const ci = time(body.check_in, 'Check-in'); const co = time(body.check_out, 'Check-out');
   if (ci && co && co < ci) bad('Check-out must be after check-in.');
+  const shift = oneOf(body.shift, ENUMS.shift, 'Shift');
+  const st2 = status === 'Present' && shift === 'Half Day' ? 'Half Day' : status;
   const hrs = (v, f) => { if (v == null || v === '') return null; const n = Number(v); if (!Number.isFinite(n) || n < 0 || n > 24) bad(`${f} must be between 0 and 24.`); return Math.round(n * 100) / 100; };
-  run(`INSERT INTO attendance (employee_id, date, status, check_in, check_out, late, notes, hours, ot_hours, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?)
-       ON CONFLICT(employee_id, date) DO UPDATE SET status=excluded.status, check_in=excluded.check_in, check_out=excluded.check_out, late=excluded.late, notes=excluded.notes, hours=excluded.hours, ot_hours=excluded.ot_hours, updated_by=excluded.updated_by, updated_at=datetime('now')`,
-    empId, d, status, ci, co, isLate(ci), str(body.notes, 500), hrs(body.hours, 'Hours worked'), hrs(body.ot_hours, 'OT hours'), user.id);
-  logActivity(user, 'update', 'attendance', empId, `marked attendance (${status}) for ${one('SELECT full_name FROM employees WHERE id=?', empId).full_name} on ${d}`);
+  const off = ['Absent', 'Leave'].includes(st2);
+  run(`INSERT INTO attendance (employee_id, date, status, shift, check_in, check_out, late, notes, hours, ot_hours, client_hours, internal_hours, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(employee_id, date) DO UPDATE SET status=excluded.status, shift=excluded.shift, check_in=excluded.check_in, check_out=excluded.check_out, late=excluded.late, notes=excluded.notes, hours=excluded.hours, ot_hours=excluded.ot_hours, client_hours=excluded.client_hours, internal_hours=excluded.internal_hours, updated_by=excluded.updated_by, updated_at=datetime('now')`,
+    empId, d, st2, off ? null : (shift || (st2 === 'Half Day' ? 'Half Day' : null)), ci, co, isLate(ci), str(body.notes, 500), hrs(body.hours, 'Hours worked'), hrs(body.ot_hours, 'OT hours'), hrs(body.client_hours, 'Client hours'), hrs(body.internal_hours, 'Internal hours'), user.id);
+  logActivity(user, 'update', 'attendance', empId, `marked attendance (${st2}${shift ? ', ' + shift + ' shift' : ''}) for ${one('SELECT full_name FROM employees WHERE id=?', empId).full_name} on ${d}`);
   return { ok: true };
 });
 route('POST', '/api/attendance/bulk', ({ user, body }) => {
@@ -815,6 +844,60 @@ route('POST', '/api/notifications/read', ({ user, body }) => { if (body.id) run(
 route('GET', '/api/activity', ({ query }) => {
   const lim = Math.min(500, Number(query.limit) || 100);
   return q('SELECT a.*, u.display_name, u.photo FROM activity_log a LEFT JOIN users u ON u.id=a.user_id ORDER BY a.id DESC LIMIT ?', lim);
+});
+
+// --- Daily work log: what was done each day, hours (client / internal), submission, folder and Drive link ---
+// Members log their own work; the Lead sees and edits everyone's. Others cannot see it.
+const urlOrNull = (v) => { v = str(v, 1000); if (v && !/^https?:\/\/\S+$/i.test(v)) bad('Drive link must be a full link starting with https://'); return v; };
+function readLog(user, body, existing) {
+  const empId = existing ? existing.employee_id : (isLead(user) ? intOrNull(body.employee_id) : user.employee_id);
+  if (!empId || !one('SELECT 1 FROM employees WHERE id=?', empId)) bad('Select an employee.');
+  if (!canSeePrivate(user, empId)) forbid();
+  const v = (k, fn) => body[k] !== undefined ? fn(body[k]) : existing?.[k] ?? null;
+  const hours = v('hours', (x) => { if (x == null || x === '') return null; const n = Number(x); if (!Number.isFinite(n) || n < 0 || n > 24) bad('Hours must be between 0 and 24.'); return Math.round(n * 100) / 100; });
+  const out = {
+    employee_id: empId, date: v('date', (x) => date(x, 'Date')) || bad('Date is required.'),
+    description: v('description', (x) => str(x, 2000)) || bad('Describe the work done.'),
+    client: v('client', (x) => str(x, 200)), hour_type: v('hour_type', (x) => oneOf(x, ENUMS.hourType, 'Hour type')) || 'Internal', hours,
+    status: v('status', (x) => oneOf(x, ENUMS.workStatus, 'Status')) || 'Completed',
+    submitted: v('submitted', (x) => x === true || x === 1 || x === '1' || x === 'on' || x === 'true' ? 1 : 0) ?? 0,
+    output: v('output', (x) => str(x, 500)), folder: v('folder', (x) => str(x, 500)), drive_link: v('drive_link', urlOrNull),
+    task_id: v('task_id', intOrNull), notes: v('notes', (x) => str(x, 2000)),
+  };
+  if (out.task_id && !one('SELECT 1 FROM tasks WHERE id=?', out.task_id)) out.task_id = null;
+  return out;
+}
+route('GET', '/api/worklogs', ({ user, query }) => {
+  const empId = Number(query.employee_id) || user.employee_id || bad('Select an employee.');
+  if (!canSeePrivate(user, empId)) forbid('Work logs are visible only to the employee and the Lead.');
+  const e = one('SELECT id, emp_code, full_name, photo, designation FROM employees WHERE id=?', empId) || notFound();
+  const month = MONTH_RE.test(query.month || '') ? query.month : today().slice(0, 7);
+  const att = q('SELECT * FROM attendance WHERE employee_id=? AND substr(date,1,7)=? ORDER BY date', empId, month);
+  const logs = q('SELECT w.*, t.title task_title FROM work_logs w LEFT JOIN tasks t ON t.id=w.task_id WHERE w.employee_id=? AND substr(w.date,1,7)=? ORDER BY w.date DESC, w.id', empId, month);
+  const dates = [...new Set([...att.map(r => r.date), ...logs.map(l => l.date)])].sort().reverse();
+  const days = dates.map(d => { const a = att.find(r => r.date === d) || null; const l = logs.filter(x => x.date === d); return { date: d, attendance: a && { status: a.status, shift: a.shift, check_in: a.check_in, check_out: a.check_out, hours: a.hours, ot_hours: a.ot_hours, client_hours: a.client_hours, internal_hours: a.internal_hours, notes: a.notes }, logs: l, hours: dayHours(a, l) }; });
+  const s = attendanceSummary(empId, month); delete s.records;
+  return { employee: e, month, days, summary: { ...s, shiftHours: Math.round(days.reduce((a, d) => a + d.hours.shift, 0) * 10) / 10, completedEntries: logs.filter(l => l.status === 'Completed').length },
+    months: q("SELECT DISTINCT m FROM (SELECT substr(date,1,7) m FROM attendance WHERE employee_id=? UNION SELECT substr(date,1,7) FROM work_logs WHERE employee_id=?) ORDER BY m DESC", empId, empId).map(r => r.m).slice(0, 18),
+    tasks: q("SELECT id, title FROM tasks WHERE assignee_id=? AND status != 'Completed' ORDER BY due_date", empId) };
+});
+route('POST', '/api/worklogs', ({ user, body }) => {
+  const w = readLog(user, body);
+  const id = run(`INSERT INTO work_logs (employee_id, date, description, client, hour_type, hours, status, submitted, output, folder, drive_link, task_id, notes, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    w.employee_id, w.date, w.description, w.client, w.hour_type, w.hours, w.status, w.submitted, w.output, w.folder, w.drive_link, w.task_id, w.notes, user.id).lastInsertRowid;
+  logActivity(user, 'create', 'worklog', id, `logged work for ${w.date}: ${w.description.slice(0, 80)}${w.submitted ? ' (submitted)' : ''}`);
+  if (!isLead(user) && w.submitted) notify(leadIds(), `${user.display_name} submitted: ${w.description.slice(0, 80)}`, `#/worklog?emp=${w.employee_id}&month=${w.date.slice(0, 7)}`);
+  return { id };
+});
+route('PUT', '/api/worklogs/:id', ({ user, params, body }) => {
+  const ex = one('SELECT * FROM work_logs WHERE id=?', params.id) || notFound(); const w = readLog(user, body, ex);
+  run(`UPDATE work_logs SET date=?, description=?, client=?, hour_type=?, hours=?, status=?, submitted=?, output=?, folder=?, drive_link=?, task_id=?, notes=?, updated_at=datetime('now') WHERE id=?`,
+    w.date, w.description, w.client, w.hour_type, w.hours, w.status, w.submitted, w.output, w.folder, w.drive_link, w.task_id, w.notes, ex.id);
+  return { ok: true };
+});
+route('DELETE', '/api/worklogs/:id', ({ user, params }) => {
+  const ex = one('SELECT * FROM work_logs WHERE id=?', params.id) || notFound(); if (!canSeePrivate(user, ex.employee_id)) forbid();
+  run('DELETE FROM work_logs WHERE id=?', ex.id); logActivity(user, 'delete', 'worklog', ex.id, `removed a work-log entry for ${ex.date}`); return { ok: true };
 });
 
 // --- KPI scorecards (monthly targets per member) ---

@@ -8,6 +8,7 @@ const VIEWS = {
   employees: () => import('./views/employees.js'),
   profile: () => import('./views/profile.js'),
   tasks: () => import('./views/tasks.js'),
+  worklog: () => import('./views/worklog.js'),
   projects: () => import('./views/projects.js'),
   activities: () => import('./views/activities.js'),
   calendar: () => import('./views/calendar.js'),
@@ -21,11 +22,11 @@ const VIEWS = {
   import: () => import('./views/import.js'),
 };
 const NAV = [
-  ['Main', [['dashboard', 'Dashboard', 'dashboard'], ['employees', 'Employee Management', 'users'], ['tasks', 'Task Management', 'checkSquare'], ['projects', 'Projects', 'folder'], ['activities', 'Marketing Activities', 'megaphone'], ['calendar', 'Content Calendar', 'calendar']]],
+  ['Main', [['dashboard', 'Dashboard', 'dashboard'], ['employees', 'Employee Management', 'users'], ['tasks', 'Task Management', 'checkSquare'], ['worklog', 'Daily Work Log', 'list'], ['projects', 'Projects', 'folder'], ['activities', 'Marketing Activities', 'megaphone'], ['calendar', 'Content Calendar', 'calendar']]],
   ['People', [['attendance', 'Attendance', 'clock'], ['performance', 'Performance', 'trending'], ['payroll', 'Salary & Payroll', 'wallet', 'salary'], ['promotions', 'Promotion & Grades', 'award']]],
   ['Insights', [['reports', 'Reports & Analytics', 'chart'], ['communication', 'Team Communication', 'message'], ['import', 'Excel & Sheets', 'sheet'], ['settings', 'Settings', 'settings']]],
 ];
-const TITLES = { dashboard: 'Department Overview', employees: 'Employee Management', profile: 'Employee Profile', tasks: 'Task Management', projects: 'Projects', activities: 'Marketing Activities', calendar: 'Content Calendar', attendance: 'Attendance', performance: 'Performance', payroll: 'Salary & Payroll', promotions: 'Promotion & Grades', reports: 'Reports & Analytics', communication: 'Team Communication', settings: 'Settings', import: 'Excel & Google Sheets' };
+const TITLES = { dashboard: 'Department Overview', employees: 'Employee Management', profile: 'Employee Profile', tasks: 'Task Management', worklog: 'Daily Work Log', projects: 'Projects', activities: 'Marketing Activities', calendar: 'Content Calendar', attendance: 'Attendance', performance: 'Performance', payroll: 'Salary & Payroll', promotions: 'Promotion & Grades', reports: 'Reports & Analytics', communication: 'Team Communication', settings: 'Settings', import: 'Excel & Google Sheets' };
 
 const root = document.getElementById('app');
 

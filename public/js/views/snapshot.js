@@ -3,6 +3,7 @@
 import { api, esc, icon, avatar, gradeBadge, badge, statusBadge, priorityBadge, progress, dueLabel, fmtDate, fmtMonth, qs, qsa, debounce, lockedState, emptyState, PROJECT_COLOR } from '../ui.js';
 import { donut } from '../charts.js';
 import { openTask } from './shared.js';
+import { SHIFT_COLOR, shiftBadge } from './worklog.js';
 
 const tone = (v) => v == null ? '' : v >= 90 ? 'green' : v >= 70 ? 'blue' : v >= 50 ? 'amber' : 'red';
 const COL = { green: '#12A150', blue: '#4353FF', amber: '#F59E0B', red: '#E5484D', '': '#C7CBF8' };
@@ -77,10 +78,13 @@ export function mountLookup(el, store, initial) {
       </div>
 
       <div class="grid g-3" style="margin-top:18px">
-        <div class="card"><div class="card-h"><div><h2>Attendance</h2><div class="muted">${A ? fmtMonth(s.month) : 'Private'}</div></div>${A ? `<a class="btn xs" href="#/attendance?month=${s.month}&emp=${e.id}">Calendar</a>` : ''}</div>
+        <div class="card"><div class="card-h"><div><h2>Attendance</h2><div class="muted">${A ? fmtMonth(s.month) : 'Private'}</div></div>${A ? `<div class="row" style="gap:4px"><a class="btn xs" href="#/worklog?emp=${e.id}&month=${s.month}">Work log</a><a class="btn xs" href="#/attendance?month=${s.month}&emp=${e.id}">Calendar</a></div>` : ''}</div>
           ${!A ? lockedState('Attendance is visible only to the employee and the Lead.') : !A.marked ? `<div class="empty" style="padding:16px">${icon('clock')}<div class="small">No attendance recorded for ${fmtMonth(s.month)}.</div>${months.length ? `<div class="row wrap" style="gap:6px;justify-content:center;margin-top:8px">${months.slice(0, 4).map(m => `<button class="btn xs" data-month="${m}">${fmtMonth(m)}</button>`).join('')}</div>` : ''}</div>`
-          : `<div class="att-hero"><div><b data-count="${A.days}">${fmtN(A.days)}</b><span>Attendance days</span></div><div><b>${A.shifts}</b><span>Shifts</span></div><div class="ot"><b>${fmtN(A.otHours)}</b><span>OT hours</span></div></div>
-            <div class="grid g-3 att-mini">${[['Present', A.present, 'green'], ['Half day', A.halfDay, 'amber'], ['WFH', A.wfh, 'blue'], ['Leave', A.leave, 'violet'], ['Absent', A.absent, 'red'], ['Hours', fmtN(A.totalHours), '']].map(([l, v, c]) => `<div class="stat-mini ${c}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+          : `<div class="att-hero six"><div><b>${A.shifts}</b><span>Total shifts</span></div><div class="g"><b>${fmtN(A.totalHours)}</b><span>Shift hours</span></div><div class="ot"><b>${fmtN(A.otHours)}</b><span>OT hours</span></div>
+              <div class="cl"><b>${fmtN(A.clientHours)}</b><span>Client hours</span></div><div class="in"><b>${fmtN(A.internalHours)}</b><span>Internal hours</span></div><div class="dy"><b>${fmtN(A.days)}</b><span>Attendance days</span></div></div>
+            ${Object.values(A.shiftTypes || {}).some(Boolean) ? `<div class="shift-bar" style="margin:4px 0 8px">${Object.entries(A.shiftTypes).filter(([, v]) => v).map(([k, v]) => `<span style="flex:${v};background:${SHIFT_COLOR[k]}" title="${esc(k)}: ${v}"></span>`).join('')}</div>
+              <div class="row wrap" style="gap:6px;margin-bottom:10px">${Object.entries(A.shiftTypes).filter(([, v]) => v).map(([k, v]) => `${shiftBadge(k)}<b class="small" style="margin-right:6px">${v}</b>`).join('')}</div>` : ''}
+            <div class="grid g-3 att-mini">${[['Present', A.present, 'green'], ['Half day', A.halfDay, 'amber'], ['WFH', A.wfh, 'blue'], ['Leave', A.leave, 'violet'], ['Absent', A.absent, 'red'], ['Submitted', A.submitted ?? 0, '']].map(([l, v, c]) => `<div class="stat-mini ${c}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
             <div style="margin-top:12px"><div class="row between small"><span class="muted">Attendance rate (${A.marked} days marked)</span><b>${A.percentage ?? '—'}%</b></div><div style="margin-top:6px">${progress(A.percentage || 0, 'green')}</div></div>`}
         </div>
 
@@ -105,6 +109,14 @@ export function mountLookup(el, store, initial) {
           ${T.notStartedList.length ? `<div class="tiny muted" style="margin:12px 0 2px;text-transform:uppercase;letter-spacing:.05em">Pending – not started</div>${taskList(T.notStartedList, '', 'status')}` : ''}</div>
         <div class="card"><div class="card-h"><div><h2>Recently completed</h2><div class="muted">${T.completed} completed in total</div></div><a class="btn xs" href="#/employees/${e.id}?tab=tasks">All tasks</a></div>${taskList(T.recent, 'No completed tasks yet.', 'done')}</div>
       </div>
+
+      ${s.worklog ? `<div class="card" style="margin-top:18px"><div class="card-h"><div><h2>Daily work log</h2><div class="muted">Latest entries – what was done, submitted files, folders and Drive links</div></div><a class="btn sm primary" href="#/worklog?emp=${e.id}&month=${s.month}">${icon('list')} Open work log</a></div>
+        ${s.worklog.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Work done</th><th>Hours</th><th>Status</th><th>Submitted file</th><th>Folder</th><th>Drive</th></tr></thead><tbody>${s.worklog.map(l => `<tr>
+          <td class="nowrap small">${fmtDate(l.date)}</td><td class="small strong">${esc(l.description)}${l.client ? `<div class="tiny muted">${esc(l.client)}</div>` : ''}</td>
+          <td class="small nowrap"><span class="ht ${l.hour_type === 'Client' ? 'c' : 'i'}">${esc(l.hour_type)}</span>${l.hours != null ? ` ${fmtN(l.hours)} h` : ''}</td>
+          <td>${badge(l.status, { Completed: 'green', 'In Progress': 'blue', 'On Hold': 'amber' }[l.status] || 'grey', true)}${l.submitted ? ` <span class="badge b-green">${icon('upload')}</span>` : ''}</td>
+          <td class="small">${esc(l.output || '—')}</td><td class="small">${esc(l.folder || '—')}</td>
+          <td>${l.drive_link ? `<a class="drive-btn" href="${esc(l.drive_link)}" target="_blank" rel="noopener noreferrer">${icon('link')} Open</a>` : '<span class="muted">—</span>'}</td></tr>`).join('')}</tbody></table></div>` : emptyState('No work logged yet', 'list')}</div>` : ''}
 
       <div class="card" style="margin-top:18px"><div class="card-h"><div><h2>Projects</h2><div class="muted">${s.projects.total} projects · ${s.projects.active} active · ${s.projects.completed} completed</div></div></div>
         ${s.projects.list.length ? `<div class="grid g-3" style="gap:12px">${s.projects.list.map(p => `<a class="snap-proj" href="#/projects/${p.id}"><div class="row between"><b class="small ellipsis">${esc(p.name)}</b>${badge(p.status, PROJECT_COLOR[p.status], true)}</div>
