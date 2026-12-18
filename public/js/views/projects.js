@@ -75,5 +75,5 @@ async function detail({ el, id, store, route }) {
   qs('#upl', el).onclick = () => uploadTo('project', p.id, reload);
   bindFileDelete(el, reload);
   const send = async () => { const v = qs('#cmt', el).value.trim(); if (!v) return; try { await api(`/projects/${p.id}/comments`, { method: 'POST', body: { body: v } }); reload(); } catch (e) { fail(e); } };
-  qs('#send', el).onclick = send; qs('#cmt', el).onkeydown = e => e.key === 'Enter' && send();
+  qs('#send', el).onclick = send; qs('#cmt', el).onkeydown = e => { if (e.key === 'Enter') send(); };
 }

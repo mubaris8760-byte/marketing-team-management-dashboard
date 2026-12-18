@@ -66,7 +66,7 @@ export default async function ({ el, store, query, route }) {
       drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); };
     }
     const fb = qs('#fetchBtn', wiz);
-    if (fb) { const go = () => { st.url = qs('#urlIn', wiz).value.trim(); st.source = 'linked sheet'; st.file = ''; load({ url: st.url }); }; fb.onclick = go; qs('#urlIn', wiz).onkeydown = (e) => e.key === 'Enter' && go(); }
+    if (fb) { const go = () => { st.url = qs('#urlIn', wiz).value.trim(); st.source = 'linked sheet'; st.file = ''; load({ url: st.url }); }; fb.onclick = go; qs('#urlIn', wiz).onkeydown = (e) => { if (e.key === 'Enter') go(); }; }
     if (st.sheets) drawMap();
   }
 

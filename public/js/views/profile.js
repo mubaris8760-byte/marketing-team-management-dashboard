@@ -143,7 +143,7 @@ export default async function ({ el, param, query, store, route }) {
           <div class="row" style="margin-bottom:14px"><input class="input" id="note" placeholder="${a.lead ? 'Add feedback or a note…' : 'Add a note for the Lead…'}"><button class="btn primary" id="noteBtn">${icon('send')} Add</button></div>
           ${p.notes.map(n => `<div class="feed-item">${avatar(n.display_name, null, 'sm')}<div><div class="small"><b>${esc(n.display_name)}</b> <span class="muted">· ${timeAgo(n.created_at)}</span></div><div>${esc(n.body)}</div></div></div>`).join('') || emptyState('No notes yet', 'message')}</div>`;
         const send = async () => { const v = qs('#note', body).value.trim(); if (!v) return; try { await api(`/employees/${e.id}/notes`, { method: 'POST', body: { body: v } }); refresh(); } catch (x) { fail(x); } };
-        qs('#noteBtn', body) && (qs('#noteBtn', body).onclick = send); qs('#note', body) && (qs('#note', body).onkeydown = (ev) => ev.key === 'Enter' && send());
+        qs('#noteBtn', body) && (qs('#noteBtn', body).onclick = send); qs('#note', body) && (qs('#note', body).onkeydown = (ev) => { if (ev.key === 'Enter') send(); });
         break;
     }
   }

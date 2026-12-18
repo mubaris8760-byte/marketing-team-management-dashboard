@@ -25,7 +25,7 @@ export default async function ({ el, query, store, route }) {
       };
       qsa('[data-ch]', body).forEach(a => a.onclick = () => { ch = a.dataset.ch; qsa('[data-ch]', body).forEach(x => x.classList.toggle('active', x === a)); qs('#msgs', body).dataset.init = ''; load(); });
       const send = async () => { const v = qs('#msg', body).value.trim(); if (!v) return; try { await api('/messages', { method: 'POST', body: { channel: ch, body: v } }); qs('#msg', body).value = ''; load(); } catch (e) { fail(e); } };
-      qs('#send', body).onclick = send; qs('#msg', body).onkeydown = e => e.key === 'Enter' && send();
+      qs('#send', body).onclick = send; qs('#msg', body).onkeydown = e => { if (e.key === 'Enter') send(); };
       await load(); timer = setInterval(load, 8000);
     }
     if (tab === 'announcements') {

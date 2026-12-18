@@ -310,3 +310,9 @@ test('monthly effort sheet and Google Sheets month-first dates', async () => {
   assert.match(daily.detected.warnings[0], /stored by Google Sheets month-first/);
   const plain = sheets.find(s => s.name === 'Ahalya'); assert.match(plain.notice, /month-first/);
 });
+
+test('text boxes accept typing: no on-key handler returns false for ordinary keys', () => {
+  const dir = path.join(__dirname, '..', 'public', 'js'); const files = [dir, path.join(dir, 'views')].flatMap(d => fs.readdirSync(d).filter(f => f.endsWith('.js')).map(f => path.join(d, f)));
+  const bad = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => /on(keydown|keypress|keyup)\s*=\s*\(?\w*\)?\s*=>\s*[^{]*&&/.test(l) ? `${path.basename(f)}:${i + 1}` : null).filter(Boolean));
+  assert.deepEqual(bad, [], 'an expression like `e.key === "Enter" && send()` returns false for other keys and blocks typing');
+});
