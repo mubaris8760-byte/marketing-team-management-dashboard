@@ -263,3 +263,50 @@ test('daily work log: members log their own work with folder and Drive link; hou
   await lead('/attendance', { method: 'PUT', body: { employee_id: ahId, date: '2026-12-03', status: 'Present', shift: 'Half Day' } });
   assert.equal((await ah('/worklogs?month=2026-12')).data.days.find(d => d.date === '2026-12-03').attendance.status, 'Half Day');
 });
+
+test('channel analytics sheet: months × channels, idempotent, members read-only', async () => {
+  const lead = await login('hisham');
+  const { data: sheets } = await lead('/import/preview', { method: 'POST', body: { filename: 'Tracker - Analytics.csv', data: csv([
+    ',Website,Linkedin,Instagram,Facebook', 'January 2026,99,4239,4315,80', 'February 2026,105,5922,5998,156', 'March 2026,132,5407,13091,435', 'April 2026,,,,',
+  ]) } });
+  const s = sheets[0]; assert.equal(s.detected.type, 'analytics'); assert.equal(s.rows.length, 12, 'empty April left out');
+  const rows = toRows(s, { Month: 'month', Channel: 'channel', Value: 'value', Metric: 'metric' });
+  assert.equal((await lead('/import/run', { method: 'POST', body: { type: 'analytics', rows, source: 'a' } })).data.created, 12);
+  const again = (await lead('/import/run', { method: 'POST', body: { type: 'analytics', rows, source: 'a' } })).data; assert.equal(again.created + again.updated, 0);
+  const st = (await lead('/channel-stats')).data;
+  assert.deepEqual(st.channels, ['Website', 'Linkedin', 'Instagram', 'Facebook']); assert.deepEqual(st.months, ['2026-01', '2026-02', '2026-03']);
+  assert.equal(st.rows.find(r => r.month === '2026-03' && r.channel === 'Instagram').value, 13091);
+  // Lead edits a month; an empty box removes the figure
+  await lead('/channel-stats', { method: 'PUT', body: { month: '2026-03', values: { Website: '140', Facebook: '' } } });
+  const st2 = (await lead('/channel-stats')).data;
+  assert.equal(st2.rows.find(r => r.month === '2026-03' && r.channel === 'Website').value, 140); assert.ok(!st2.rows.some(r => r.month === '2026-03' && r.channel === 'Facebook'));
+  const ah = await login('ahalya');
+  assert.equal((await ah('/channel-stats')).data.rows.length, 11);
+  assert.equal((await ah('/channel-stats', { method: 'PUT', body: { month: '2026-04', values: { Website: 1 } } })).status, 403);
+});
+
+test('monthly effort sheet and Google Sheets month-first dates', async () => {
+  const XLSX = require('../lib/xlsx'); const lead = await login('hisham');
+  const xl = (iso) => Math.round((Date.parse(iso) - Date.UTC(1899, 11, 30)) / 864e5);
+  // effort sheet: a date row with PROJECT/OTHER ACTIVITIES | EFFORT DETAILS | TOTAL EFFORT per day; text is sometimes typed in the first column
+  const days = ['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+  const effort = { name: 'NOV26', header: ['SL NO', 'IFO', 'NAME', 'MONTHLY TOTAL EFFORT', ...days.flatMap(d => [xl(d), '', ''])], rows: [
+    ['', '', '', '', ...days.flatMap(() => ['PROJECT/OTHER ACTIVITIES', 'EFFORT DETAILS', 'TOTAL EFFORT'])],
+    [1, 261, 'Mubaris', 21, 'Leave', '', 0, 'Company Trip promo reel', 7, 7, 'Project', 'Reel edit\nColour grading', 3.5, '', '', '', '', '', ''],
+  ] };
+  // personal work log typed day-first in a US-format Google Sheet: 01/12 and 02/12 were stored as 12 Jan / 12 Feb, 13/12 stayed text
+  const log = { name: 'Ahalya', header: ['No.', 'Assigned Date', 'Assigned Work', 'Status', 'Completion Date', 'Data/Link', 'Remarks'], rows: [
+    [1, xl('2026-01-12'), 'Blog draft', 'In Progress', '', '', ''], ['', '', 'Caption set', 'Completed', '', '', ''], ['', xl('2026-02-12'), 'Blog draft', 'Completed', xl('2026-02-12'), 'blog.docx', ''],
+    ['', '13/12/2026', 'Poster copy', 'Completed', '', '', ''], ['', '', 'Reel script', 'Completed', '', '', ''],
+  ] };
+  const buf = XLSX.writeXlsx([effort, log]);
+  const sheets = (await lead('/import/preview', { method: 'POST', body: { filename: 'tracker.xlsx', data: 'data:x;base64,' + buf.toString('base64') } })).data;
+  const ef = sheets.find(s => s.name === 'NOV26 · effort log'); assert.ok(ef, 'effort sheet recognised'); assert.equal(ef.detected.type, 'worklog');
+  assert.deepEqual(ef.rows.map(r => [r[1], r[2], r[3]]), [['02/11/2026', 'Company Trip promo reel', 7], ['03/11/2026', 'Reel edit\nColour grading', 3.5]], 'leave day skipped, text found in either column');
+  const res = (await lead('/import/run', { method: 'POST', body: { type: 'worklog', rows: toRows(ef, { Employee: 'employee', Date: 'date', 'Work done': 'description', Hours: 'hours', Notes: 'notes' }), source: 'nov' } })).data;
+  assert.equal(res.errors.length, 0); assert.equal(res.created, 2);
+  const daily = sheets.find(s => s.name === 'Ahalya · daily entries'); assert.ok(daily);
+  assert.deepEqual(daily.rows.map(r => r[1]), ['01/12/2026', '01/12/2026', '02/12/2026', '13/12/2026', '13/12/2026'], 'month-first dates read day-first');
+  assert.match(daily.detected.warnings[0], /stored by Google Sheets month-first/);
+  const plain = sheets.find(s => s.name === 'Ahalya'); assert.match(plain.notice, /month-first/);
+});

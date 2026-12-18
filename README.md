@@ -56,6 +56,13 @@ Each user must change their password at first sign-in. Employee IDs can be edite
 14. **Team Communication**: discussion channels (general plus one per project, with @mentions), announcements, daily work updates (done, next, blockers), shared deadlines and a searchable activity log.
 15. **Settings**: department settings, the permission matrix, user accounts (password reset), backups and demo-data removal.
 
+**Channel analytics** (top of Reports & Analytics, with a compact version on the Dashboard) shows monthly figures per channel from the department's Analytics sheet:
+- One tile per channel with the latest figure, the change from the previous month, a sparkline, the best month and growth since the first month.
+- A trend chart that switches between actual figures and a **growth index** (first month = 100), so small and large channels compare fairly.
+- Growth over the period and a month-by-month table with % change.
+
+Everyone can see it. Only the Lead can import it or use **Update month** to type a month's figures.
+
 Notifications (the bell) cover assignments, review requests, approvals, revisions, comments, mentions, announcements and feedback.
 
 ## Employee snapshot (dashboard)
@@ -72,7 +79,7 @@ Attendance, targets and the work log are shown only to the Lead and to the emplo
 
 ## Excel & Google Sheets
 
-Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, content calendar, attendance, KPI targets, employees, projects and salary** (salary needs salary permission).
+Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, the daily work log, content calendar, attendance, KPI targets, channel analytics, employees, projects and salary** (salary needs salary permission).
 
 1. Pick what you are importing. **Download template** gives a ready-made .xlsx with the right columns, but your own sheet works too.
 2. Upload a file (**.xlsx, .csv, or XML Spreadsheet**). Old binary **.xls** files must be re-saved as .xlsx. You can also paste a **Google Sheets / OneDrive link**.
@@ -82,12 +89,15 @@ Open **Insights → Excel & Sheets** (Lead only). You can bring in **tasks, cont
 
 How the data is read:
 - **Dates** are read day-first (01/12/2026 = 1 Dec). Formats like 5-Dec-2026 and Excel date cells also work.
+- **Month-first dates from Google Sheets.** A Google Sheet set to US format stores a day-first date typed as 02/09/2026 as 9 February, while 13/09/2026 stays text. When a tab contains such day-first text dates, each date whose day and month could be swapped is read whichever way fits the dates above and below it. The preview says how many were read this way. To stop it at the source, set *File → Settings → Locale* to India or United Kingdom.
 - **Attendance codes** P, A, WFH, HD, L and CL are understood.
 - **Re-importing** the same sheet updates existing rows instead of duplicating them.
 
 **Your own tracker layouts are recognised automatically** (Google Sheets tabs or their CSV downloads):
 - **Daily work log** (*No. / Assigned Date / Assigned Work / Status / Completion Date / Data-Link*): lines with a blank date take the date above. Month label rows are skipped. Work logged "IN PROGRESS" and later "Completed" becomes one task with its start and finish dates. The owner comes from the tab name (e.g. *Mubaris*). Dates that jump to another month are listed for checking.
 - **Attendance panel** (one row per person, *Shift Details / Shift Hour / OT / WFH* per day): "General" = Present and "Halfday" = Half Day. Hours and OT go into the notes. Empty days are left blank.
+- **Monthly effort sheet** (tabs like *NOV26*: a date row with *PROJECT/OTHER ACTIVITIES / EFFORT DETAILS / TOTAL EFFORT* per day, one row per person): each day with written work becomes a **Daily Work Log** entry with its hours. Leave and empty days are skipped. The work text is found whichever of the day's columns it was typed in.
+- **Channel analytics** (month names down the first column, one column per channel such as *Website / LinkedIn / Instagram / Facebook*): becomes **Reports & Analytics → Channel analytics**. Months without a year are read as the latest year that fits, and the preview says which.
 - **Monthly targets** (a name, then *KPI / Monthly Target / Weight* … *Total*): these become **KPI scorecards** on the Performance page and in each profile. The Lead enters each month's % achieved and the weighted score is calculated. Members see only their own scorecard.
 
 **Connected sheets.** A saved link can be synced again with one click, or automatically every hour.

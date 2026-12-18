@@ -2,6 +2,7 @@ import { api, esc, icon, kpi, avatar, gradeBadge, progress, badge, statusBadge, 
 import { barChart, rings, legend } from '../charts.js';
 import { openTask, openTaskForm } from './shared.js';
 import { lookupHTML, mountLookup } from './snapshot.js';
+import { channelAnalytics } from './channels.js';
 
 export default async function ({ el, store, route, query = {} }) {
   const [d, rep, todayAtt] = await Promise.all([api('/dashboard'), api('/reports?months=6'), api('/attendance/today')]);
@@ -21,6 +22,7 @@ export default async function ({ el, store, route, query = {} }) {
     ${kpi({ label: 'Overdue Tasks', value: k.overdueTasks, icon: 'alert', foot: k.overdueTasks ? '<span style="color:var(--danger);font-weight:600">Needs attention</span>' : 'All on track', href: '#/tasks?filter=overdue' })}
     ${kpi({ label: 'Upcoming Deadlines', value: k.upcoming, icon: 'calendar', foot: 'Due in the next 7 days', href: '#/tasks?filter=upcoming' })}
   </div>
+  <div id="chDash"></div>
   ${lookupHTML(store)}
 
   <div class="grid g-main" style="margin-top:18px">
@@ -69,6 +71,7 @@ export default async function ({ el, store, route, query = {} }) {
   </div>`;
 
   animateCounts(el);
+  channelAnalytics(qs('#chDash', el), { lead, compact: true }).catch(() => {});
   mountLookup(el, store, { emp: query.emp, month: /^\d{4}-\d{2}$/.test(query.month || '') ? query.month : null });
   barChart(qs('#prodChart', el), { labels: rep.department.map(m => new Date(m.month + '-01').toLocaleDateString(undefined, { month: 'short' })), series: [{ name: 'Due', color: '#C7CBF8', values: rep.department.map(m => m.due) }, { name: 'Completed', color: '#4353FF', values: rep.department.map(m => m.completed) }] });
   rings(qs('#healthRings', el), { items: [{ label: 'Monthly performance', value: k.monthPerformance, color: '#4353FF' }, { label: 'Project progress', value: k.overallProgress, color: '#7C3AED' }, { label: 'Attendance today', value: attPct, color: '#12A150' }], center: k.monthPerformance + '%', sub: 'Performance', size: 200 });

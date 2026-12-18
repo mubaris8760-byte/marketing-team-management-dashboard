@@ -112,7 +112,7 @@ export function mountLookup(el, store, initial) {
 
       ${s.worklog ? `<div class="card" style="margin-top:18px"><div class="card-h"><div><h2>Daily work log</h2><div class="muted">Latest entries – what was done, submitted files, folders and Drive links</div></div><a class="btn sm primary" href="#/worklog?emp=${e.id}&month=${s.month}">${icon('list')} Open work log</a></div>
         ${s.worklog.length ? `<div class="table-wrap"><table class="table"><thead><tr><th>Date</th><th>Work done</th><th>Hours</th><th>Status</th><th>Submitted file</th><th>Folder</th><th>Drive</th></tr></thead><tbody>${s.worklog.map(l => `<tr>
-          <td class="nowrap small">${fmtDate(l.date)}</td><td class="small strong">${esc(l.description)}${l.client ? `<div class="tiny muted">${esc(l.client)}</div>` : ''}</td>
+          <td class="nowrap small">${fmtDate(l.date)}</td><td class="small strong" style="white-space:pre-line">${esc(l.description)}${l.client ? `<div class="tiny muted">${esc(l.client)}</div>` : ''}</td>
           <td class="small nowrap"><span class="ht ${l.hour_type === 'Client' ? 'c' : 'i'}">${esc(l.hour_type)}</span>${l.hours != null ? ` ${fmtN(l.hours)} h` : ''}</td>
           <td>${badge(l.status, { Completed: 'green', 'In Progress': 'blue', 'On Hold': 'amber' }[l.status] || 'grey', true)}${l.submitted ? ` <span class="badge b-green">${icon('upload')}</span>` : ''}</td>
           <td class="small">${esc(l.output || '—')}</td><td class="small">${esc(l.folder || '—')}</td>

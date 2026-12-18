@@ -570,3 +570,24 @@ canvas.confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointe
 .drive-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #0F9D58; background: #E7F6EE; border: 1px solid #BFE8D0; transition: all .2s var(--ease); white-space: nowrap; }
 .drive-btn:hover { background: #0F9D58; color: #fff; transform: translateY(-1px); }
 .drive-btn svg.i { width: 13px; height: 13px; }
+
+/* ---------- channel analytics ---------- */
+.ch-card h2 svg.i { width: 18px; height: 18px; vertical-align: -3px; color: var(--primary); margin-right: 4px; }
+.ch-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-top: 6px; }
+.ch-tile { position: relative; padding: 14px 16px 12px; border-radius: 16px; border: 1px solid var(--border); background: linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, var(--surface)) 0%, var(--surface) 70%); overflow: hidden; display: grid; gap: 4px; animation: chIn .5s cubic-bezier(.2,.8,.2,1) both; transition: transform .15s, box-shadow .15s; }
+.ch-tile::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--c); }
+.ch-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+.ch-tile:nth-child(2) { animation-delay: .06s; } .ch-tile:nth-child(3) { animation-delay: .12s; } .ch-tile:nth-child(4) { animation-delay: .18s; } .ch-tile:nth-child(n+5) { animation-delay: .24s; }
+@keyframes chIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.ch-name { display: flex; align-items: center; gap: 7px; font-weight: 700; font-size: 13px; }
+.ch-name i { width: 9px; height: 9px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 18%, transparent); }
+.ch-val { font-size: 27px; font-weight: 800; letter-spacing: -.02em; color: var(--text); font-variant-numeric: tabular-nums; margin-top: 4px; }
+.ch-spark { width: 100%; height: 38px; margin: 4px 0 2px; overflow: visible; }
+.ch-spark path:last-of-type { stroke-dasharray: 400; stroke-dashoffset: 400; animation: chDraw 1.1s .2s ease-out forwards; }
+@keyframes chDraw { to { stroke-dashoffset: 0; } }
+.ch-delta { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
+.ch-delta.up { color: #0B7A3B; background: #E3F6EA; } .ch-delta.down { color: #B42318; background: #FDECEC; } .ch-delta.flat { color: var(--text-3); background: var(--surface-2); }
+.ch-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.ch-table { margin-top: 14px; } .ch-table summary { cursor: pointer; padding: 6px 0; }
+.ch-table td .ch-delta { font-size: 10.5px; padding: 0 5px; margin-left: 4px; }
+.wl-entry .strong.small { white-space: pre-line; }

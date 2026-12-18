@@ -867,6 +867,35 @@ function readLog(user, body, existing) {
   if (out.task_id && !one('SELECT 1 FROM tasks WHERE id=?', out.task_id)) out.task_id = null;
   return out;
 }
+// ---------- Channel analytics (department-level, monthly figures per channel) ----------
+// Marketing reach is department information, not personal data: every signed-in user can see it; only the Lead changes it.
+route('GET', '/api/channel-stats', () => {
+  const rows = q('SELECT month, channel, metric, value FROM channel_stats ORDER BY month, channel');
+  const order = q('SELECT channel, MIN(id) first FROM channel_stats GROUP BY channel ORDER BY first').map(r => r.channel);
+  return { rows, channels: order, months: [...new Set(rows.map(r => r.month))].sort(), metrics: [...new Set(rows.map(r => r.metric))] };
+});
+// Save one month: { month: 'YYYY-MM', metric, values: { Website: 120, Instagram: '' } } – an empty value removes that figure.
+route('PUT', '/api/channel-stats', ({ user, body }) => {
+  needLead(user);
+  const month = MONTH_RE.test(body.month || '') ? body.month : bad('Choose a month.');
+  const metric = str(body.metric, 80) || ''; const values = body.values && typeof body.values === 'object' ? body.values : bad('No values to save.');
+  let changed = 0;
+  for (const [ch, raw] of Object.entries(values)) {
+    const channel = str(ch, 60); if (!channel) continue;
+    if (raw == null || String(raw).trim() === '') { changed += run('DELETE FROM channel_stats WHERE month=? AND channel=? AND metric=?', month, channel, metric).changes; continue; }
+    const value = Number(String(raw).replace(/[,\s]/g, '')); if (!Number.isFinite(value) || value < 0) bad(`${channel}: enter a number.`);
+    const cur = one('SELECT value FROM channel_stats WHERE month=? AND channel=? AND metric=?', month, channel, metric);
+    if (cur && cur.value === value) continue;
+    run(`INSERT INTO channel_stats (month, channel, metric, value, updated_by) VALUES (?,?,?,?,?) ON CONFLICT(month, channel, metric) DO UPDATE SET value=excluded.value, updated_by=excluded.updated_by, updated_at=datetime('now')`, month, channel, metric, value, user.id);
+    changed++;
+  }
+  if (changed) logActivity(user, 'update', 'system', null, `updated channel analytics for ${month}`);
+  return { ok: true, changed };
+});
+route('DELETE', '/api/channel-stats/:channel', ({ user, params }) => {
+  needLead(user); const n = run('DELETE FROM channel_stats WHERE channel=?', params.channel).changes;
+  logActivity(user, 'delete', 'system', null, `removed channel “${params.channel}” from analytics`); return { ok: true, removed: n };
+});
 route('GET', '/api/worklogs', ({ user, query }) => {
   const empId = Number(query.employee_id) || user.employee_id || bad('Select an employee.');
   if (!canSeePrivate(user, empId)) forbid('Work logs are visible only to the employee and the Lead.');

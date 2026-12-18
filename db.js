@@ -188,6 +188,8 @@ CREATE TABLE IF NOT EXISTS work_logs (
   created_by INTEGER REFERENCES users(id), created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_worklogs ON work_logs(employee_id, date);
+-- Department channel analytics: one figure per month per channel (Website, LinkedIn, Instagram…), as kept in the team's Analytics sheet
+CREATE TABLE IF NOT EXISTS channel_stats (id INTEGER PRIMARY KEY AUTOINCREMENT, month TEXT NOT NULL, channel TEXT NOT NULL, metric TEXT NOT NULL DEFAULT '', value REAL NOT NULL, updated_by INTEGER REFERENCES users(id), updated_at TEXT DEFAULT (datetime('now')), UNIQUE(month, channel, metric));
 CREATE TABLE IF NOT EXISTS kpis (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   employee_id INTEGER NOT NULL REFERENCES employees(id) ON DELETE CASCADE,

@@ -1,5 +1,6 @@
 import { api, esc, icon, qs, qsa, fmtMonth, fmtShort, avatar, progress, kpi, animateCounts, exportExcel, printPDF, STATUS_COLOR, STAGE_HEX, PROJECT_COLOR, badge } from '../ui.js';
 import { barChart, lineChart, donut, hbars, legend, SERIES } from '../charts.js';
+import { channelAnalytics } from './channels.js';
 
 const STATUS_HEX = { 'Not Started': '#C3C7D4', 'In Progress': '#4353FF', 'Pending Review': '#7C3AED', 'Revision Required': '#F59E0B', 'Completed': '#12A150' };
 
@@ -16,6 +17,7 @@ export default async function ({ el, store, query }) {
     <div class="toolbar"><div style="flex:1"><h2>Department reports & analytics</h2><div class="muted small">Interactive charts – hover for details. Export as Excel or print to PDF.</div></div>
       <div class="seg">${[3, 6, 12].map(n => `<button class="${months === n ? 'on' : ''}" data-m="${n}">${n} months</button>`).join('')}</div>
       <button class="btn sm" id="xls">${icon('download')} Excel</button><button class="btn sm primary" id="pdf">${icon('printer')} PDF</button></div>
+    <div id="chBox" style="margin-bottom:18px"></div>
     <div class="grid g-4">
       ${kpi({ label: 'Task completion rate', value: (totalTasks ? Math.round(done / totalTasks * 100) : 0) + '%', icon: 'checkSquare', foot: `${done} of ${totalTasks} tasks`, variant: 'primary' })}
       ${kpi({ label: 'Project completion rate', value: (r.projects.length ? Math.round(projDone / r.projects.length * 100) : 0) + '%', icon: 'folder', foot: `${projDone} of ${r.projects.length} projects` })}
@@ -42,6 +44,7 @@ export default async function ({ el, store, query }) {
     ${r.members.some(m => m.attendance) ? `<div class="card" style="margin-top:18px"><div class="card-h"><div><h2>Attendance report</h2><div class="muted">Monthly attendance %</div></div>${legend(r.members.filter(m => m.attendance).map((m, i) => [m.full_name, colors[r.members.indexOf(m)]]))}</div><div id="c9"></div></div>` : ''}`;
 
     animateCounts(el);
+    channelAnalytics(qs('#chBox', el), { lead: store.isLead });
     const L = r.months.map(m => fmtMonth(m));
     lineChart(qs('#c1', el), { labels: L, series: r.members.map((m, i) => ({ name: m.full_name, color: colors[i], values: m.monthly.map(x => x.completed) })), area: false });
     barChart(qs('#c2', el), { labels: L, series: [{ name: 'Due', color: '#C7CBF8', values: r.department.map(x => x.due) }, { name: 'Completed', color: '#4353FF', values: r.department.map(x => x.completed) }, { name: 'Published', color: '#12A150', values: r.department.map(x => x.published) }] });
