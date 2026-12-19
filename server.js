@@ -179,17 +179,26 @@ const route = (method, pattern, handler, opts = {}) => {
 
 // --- auth ---
 const loginAttempts = new Map();
+// Who is calling: through a tunnel or proxy on this computer (Cloudflare Tunnel etc.) the socket is local,
+// and the visitor's address comes in a forwarding header. "remote" = from outside the office network.
+const PRIVATE_IP = /^(::1$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|f[cd][0-9a-f]{2}:|fe80:)/i;
+function clientInfo(req) {
+  const sock = String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''); const local = /^(::1|127\.)/.test(sock);
+  const fwd = local ? String(req.headers['cf-connecting-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0]).trim().replace(/^::ffff:/, '') : '';
+  const ip = fwd || sock; return { ip, remote: !PRIVATE_IP.test(ip), https: local && /https/i.test(String(req.headers['x-forwarded-proto'] || '')) || !!req.headers['cf-connecting-ip'] };
+}
 route('POST', '/api/login', ({ body, res, req }) => {
-  const ip = req.socket.remoteAddress; const a = loginAttempts.get(ip) || { n: 0, t: Date.now() };
+  const who = clientInfo(req); const ip = who.ip; const a = loginAttempts.get(ip) || { n: 0, t: Date.now() };
   if (Date.now() - a.t > 15 * 60e3) { a.n = 0; a.t = Date.now(); }
   if (a.n >= 10) throw new HttpError(429, 'Too many attempts. Try again in 15 minutes.');
   const u = one('SELECT * FROM users WHERE lower(username)=lower(?) AND active=1', str(body.username) || '');
   if (!u || !verifyPassword(String(body.password || ''), u.pass_hash, u.salt)) { a.n++; loginAttempts.set(ip, a); throw new HttpError(401, 'Invalid username or password.'); }
   loginAttempts.delete(ip);
+  if (who.remote && u.must_change_password) throw new HttpError(403, 'For security, this account still has its first password. Sign in once on the office network and set a new password – after that you can sign in from anywhere.');
   const token = crypto.randomBytes(32).toString('hex');
   run('INSERT INTO sessions (token, user_id, expires) VALUES (?,?,?)', token, u.id, Date.now() + SESSION_HOURS * 3600e3);
   run('DELETE FROM sessions WHERE expires < ?', Date.now());
-  res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS * 3600}`);
+  res.setHeader('Set-Cookie', `sid=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_HOURS * 3600}${who.https ? '; Secure' : ''}`);
   logActivity(u, 'login', 'user', u.id, `${u.display_name} signed in`);
   return { ok: true };
 }, { public: true });

@@ -108,7 +108,14 @@ How the data is read:
 
 The dashboard runs on the computer where it was started. Keep that computer on, with the black window open.
 - **Same Wi-Fi / office network:** when it starts, the window shows a **Team link** such as `http://192.168.1.25:3000`. Anyone on the same network can open that link and sign in. The first time, Windows may ask whether to allow Node.js on networks: choose **Private networks → Allow**.
-- **From outside the office:** the app has to be hosted on a server (with its `data` folder on persistent storage), or published through a tunnel such as Cloudflare Tunnel. Use strong passwords before you do this, because the sign-in page will then be on the internet.
+- **From outside the office:** double-click **START-MarketHub-Internet.bat**. It starts the dashboard and Cloudflare's free tunnel, installing the tunnel once with winget if needed, then shows a link like `https://something.trycloudflare.com`.
+  - The link works while this computer and both windows stay open.
+  - The link changes every time the file is started.
+  - For a permanent address, use a named Cloudflare Tunnel with your own domain, or host the app on a server with persistent storage for `data`.
+- **Safety online:**
+  - An account still on its first password can sign in only from the office network, and must set a new password there first.
+  - Wrong-password lock-outs count per visitor.
+  - Session cookies are marked Secure over HTTPS.
 
 ## Roles and privacy
 | | Lead | Member |

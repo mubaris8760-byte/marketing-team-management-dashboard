@@ -316,3 +316,19 @@ test('text boxes accept typing: no on-key handler returns false for ordinary key
   const bad = files.flatMap(f => fs.readFileSync(f, 'utf8').split('\n').map((l, i) => /on(keydown|keypress|keyup)\s*=\s*\(?\w*\)?\s*=>\s*[^{]*&&/.test(l) ? `${path.basename(f)}:${i + 1}` : null).filter(Boolean));
   assert.deepEqual(bad, [], 'an expression like `e.key === "Enter" && send()` returns false for other keys and blocks typing');
 });
+
+test('internet access: first password works only on the office network; lock-out is per visitor', async () => {
+  const post = (body, headers = {}) => fetch(base + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const viaTunnel = (ip) => ({ 'cf-connecting-ip': ip });
+  // abhinand still has the initial password
+  const r = await post({ username: 'abhinand', password: 'Welcome@123' }, viaTunnel('203.0.113.9'));
+  assert.equal(r.status, 403); assert.match((await r.json()).error, /first password/);
+  assert.equal((await post({ username: 'abhinand', password: 'Welcome@123' }, viaTunnel('192.168.1.40'))).status, 200, 'office Wi-Fi is fine');
+  // after a password change the same account works from outside, with a Secure cookie
+  const ab = await login('abhinand'); assert.equal((await ab('/me/password', { method: 'POST', body: { current: 'Welcome@123', next: 'Design2026x' } })).status, 200);
+  const ok = await post({ username: 'abhinand', password: 'Design2026x' }, viaTunnel('203.0.113.9')); assert.equal(ok.status, 200); assert.match(ok.headers.get('set-cookie'), /Secure/);
+  // ten wrong guesses from one outside visitor do not lock out another
+  for (let i = 0; i < 10; i++) await post({ username: 'abhinand', password: 'nope' }, viaTunnel('198.51.100.7'));
+  assert.equal((await post({ username: 'abhinand', password: 'nope' }, viaTunnel('198.51.100.7'))).status, 429);
+  assert.equal((await post({ username: 'abhinand', password: 'Design2026x' }, viaTunnel('203.0.113.50'))).status, 200);
+});
