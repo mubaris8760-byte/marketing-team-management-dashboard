@@ -104,6 +104,12 @@ How the data is read:
 
 **Exports.** Every *Excel* button downloads a real formatted .xlsx file.
 
+## Opening it from other computers and phones
+
+The dashboard runs on the computer where it was started. Keep that computer on, with the black window open.
+- **Same Wi-Fi / office network:** when it starts, the window shows a **Team link** such as `http://192.168.1.25:3000`. Anyone on the same network can open that link and sign in. The first time, Windows may ask whether to allow Node.js on networks: choose **Private networks → Allow**.
+- **From outside the office:** the app has to be hosted on a server (with its `data` folder on persistent storage), or published through a tunnel such as Cloudflare Tunnel. Use strong passwords before you do this, because the sign-in page will then be on the internet.
+
 ## Roles and privacy
 | | Lead | Member |
 |---|---|---|

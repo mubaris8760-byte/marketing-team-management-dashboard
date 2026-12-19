@@ -1132,5 +1132,10 @@ q('SELECT id FROM projects').forEach(p => refreshProjectProgress(p.id));
 try { makeBackup('auto'); } catch (e) { console.error('Backup failed', e.message); }
 setInterval(() => { try { makeBackup('auto'); } catch (e) { console.error('Backup failed', e.message); } }, 24 * 3600e3).unref();
 
-if (require.main === module) server.listen(PORT, () => console.log(`Marketing Department dashboard running at http://localhost:${PORT}`));
+if (require.main === module) server.listen(PORT, () => {
+  console.log(`Marketing Department dashboard running at http://localhost:${PORT}`);
+  // Addresses other computers and phones on the same Wi-Fi / office network can open
+  const lan = Object.values(require('os').networkInterfaces()).flat().filter(a => a && a.family === 'IPv4' && !a.internal && !/^169\.254\./.test(a.address)).map(a => `http://${a.address}:${PORT}`);
+  if (lan.length) console.log(`Team link (same Wi-Fi / office network): ${lan.join('  or  ')}`);
+});
 module.exports = { server, makeBackup, importer };
